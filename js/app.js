@@ -128,6 +128,9 @@ const endChoice = {
 /** Zeigt den Rundenende-Bereich anstelle des Zugs. */
 let endOpen = false;
 
+/** Nur während eines Ziehens true: dann spielt die Anzeige die Animation ab. */
+let drawFlash = false;
+
 function resetTurnChoice() {
   turnChoice.value = null;
   turnChoice.bonus = 0;
@@ -561,13 +564,15 @@ function drawStat(s) {
   const round = s.rounds[s.rounds.length - 1];
   const drawn = round ? round.drawsTotal : 0;
   const stockText = s.stock === null ? 'Vorrat unbekannt (5 Spieler)' : `Vorrat ${s.stock}`;
+  const flash = drawFlash;
   return el(
     'div',
-    { class: 'draw-stat' },
+    { class: flash ? 'draw-stat is-flash' : 'draw-stat' },
+    flash ? el('span', { class: 'draw-float', 'aria-hidden': 'true', text: `${MINUS}${DRAW_PENALTY}` }) : null,
     el(
       'div',
       { class: 'draw-count' },
-      el('span', { class: 'big-number', text: String(drawn), 'aria-hidden': 'true' }),
+      el('span', { class: flash ? 'big-number is-bump' : 'big-number', text: String(drawn), 'aria-hidden': 'true' }),
       el('span', { class: 'draw-label', text: drawn === 1 ? 'Stein in dieser Runde gezogen' : 'Steine in dieser Runde gezogen' }),
       el('span', { class: 'draw-sub', text: stockText }),
     ),
@@ -578,7 +583,11 @@ function drawStat(s) {
       el(
         'span',
         { class: 'pips', 'aria-hidden': 'true' },
-        ...Array.from({ length: MAX_DRAWS }, (_, i) => el('span', { class: i < s.drawsInTurn ? 'pip is-on' : 'pip' })),
+        ...Array.from({ length: MAX_DRAWS }, (_, i) => {
+          const on = i < s.drawsInTurn;
+          const fresh = flash && i === s.drawsInTurn - 1;
+          return el('span', { class: `pip${on ? ' is-on' : ''}${fresh ? ' is-new' : ''}` });
+        }),
       ),
     ),
   );
@@ -601,7 +610,9 @@ function playChosen() {
 }
 
 function drawChosen() {
+  drawFlash = true;
   run((g) => drawTile(g));
+  drawFlash = false;
 }
 
 function stuckChosen() {
