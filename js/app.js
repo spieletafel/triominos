@@ -400,7 +400,10 @@ function openStartDialog() {
           class: 'winner-choice',
           style: playerColor(i),
           onclick: () => {
-            if (run((g) => startRound(g, i))) $('#start-dialog').close();
+            if (run((g) => startRound(g, i))) {
+              $('#start-dialog').close();
+              openTurnDialog();
+            }
           },
         },
         el('span', { class: 'avatar', 'aria-hidden': 'true', text: initial(player.name) }),
@@ -524,6 +527,15 @@ function renderTurnDialog() {
           onclick: passChosen,
         })
       : null,
+    el('button', {
+      type: 'button',
+      class: 'btn ghost block',
+      text: 'Runde beenden (niemand kann mehr legen)',
+      onclick: () => {
+        $('#turn-dialog').close();
+        openEndDialog(null);
+      },
+    }),
     el(
       'p',
       { class: 'rule-note' },
@@ -533,15 +545,29 @@ function renderTurnDialog() {
   );
 }
 
+/**
+ * Nach einem abgeschlossenen Zug öffnet der Dialog sofort für den nächsten Spieler.
+ * So muss niemand jedes Mal auf „Zug von …“ tippen.
+ */
+function continueWithNextPlayer(message) {
+  toast(message);
+  $('#turn-dialog').close();
+  openTurnDialog();
+}
+
 function playChosen() {
   const player = analyze(game).player;
   const last = turnChoice.last;
   const total = turnChoice.value + turnChoice.bonus;
-  const ok = run((g) => playTile(g, turnChoice.value, turnChoice.bonus));
-  if (!ok) return;
-  toast(`${game.players[player].name}: +${total} Punkte`);
-  $('#turn-dialog').close();
-  if (last) openEndDialog({ winner: player });
+  if (!run((g) => playTile(g, turnChoice.value, turnChoice.bonus))) return;
+  if (last) {
+    $('#turn-dialog').close();
+    toast(`${game.players[player].name}: +${total} Punkte`);
+    openEndDialog({ winner: player });
+    return;
+  }
+  const next = game.players[analyze(game).player].name;
+  continueWithNextPlayer(`${game.players[player].name}: +${total} Punkte. Als Nächstes: ${next}.`);
 }
 
 function drawChosen() {
@@ -549,18 +575,18 @@ function drawChosen() {
   if (!run((g) => drawTile(g))) return;
   const s = analyze(game);
   if (s.player !== before) {
-    $('#turn-dialog').close();
-    toast(`Nicht legbar: ${MINUS}${STUCK_TOTAL} Punkte. Der nächste Spieler ist am Zug.`);
+    const next = game.players[s.player].name;
+    continueWithNextPlayer(`Nicht legbar: ${MINUS}${STUCK_TOTAL} Punkte. Als Nächstes: ${next}.`);
   } else {
     renderTurnDialog();
   }
 }
 
 function passChosen() {
-  if (run((g) => passTurn(g))) {
-    $('#turn-dialog').close();
-    toast('Ausgesetzt. Der nächste Spieler ist am Zug.');
-  }
+  const before = analyze(game).player;
+  if (!run((g) => passTurn(g))) return;
+  const next = game.players[analyze(game).player].name;
+  continueWithNextPlayer(`${game.players[before].name} setzt aus. Als Nächstes: ${next}.`);
 }
 
 /* ───────────────────────── Rundenende ───────────────────────── */
