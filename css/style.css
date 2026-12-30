@@ -1117,3 +1117,34 @@ dialog[open] {
     max-height: calc(100dvh - 80px);
   }
 }
+
+/* Zwischenstand im Zug-Dialog */
+.standings {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.standing {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--bg);
+  border-left: 6px solid var(--c);
+  border-radius: 12px;
+}
+
+.standing-name {
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standing-score {
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}

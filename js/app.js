@@ -469,8 +469,23 @@ function renderTurnDialog() {
       ? 'Stein legen'
       : `Stein legen (+${turnChoice.value + turnChoice.bonus} Punkte)`;
 
+  const projected = turnChoice.value === null ? null : s.scores[s.player] + turnChoice.value + turnChoice.bonus;
   $('#turn-body').replaceChildren(
     ...nodes(
+    el(
+      'div',
+      { class: 'standings', 'aria-label': 'Zwischenstand' },
+      ...game.players.map((player, i) => {
+        const current = s.scores[i];
+        const preview = projected !== null && i === s.player ? ` → ${signed(projected)}` : '';
+        return el(
+          'div',
+          { class: 'standing', style: playerColor(i) },
+          el('span', { class: 'standing-name', text: player.name }),
+          el('span', { class: 'standing-score', text: `${signed(current)}${preview}` }),
+        );
+      }),
+    ),
     el('p', {
       class: 'hint',
       text: `In diesem Zug gezogen: ${s.drawsInTurn} von ${MAX_DRAWS} · ${stockText}`,
