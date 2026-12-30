@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Triominos-Zähler</title>
+  <meta name="description" content="Punkte zählen für Triominos – für 2 bis 5 Spieler.">
+  <meta name="theme-color" content="#1f7a72">
+  <meta name="color-scheme" content="light dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Triominos">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+  <main id="main">
+    <!-- ───────── Einstellungen ───────── -->
+    <section id="screen-setup" class="screen" aria-labelledby="setup-title" hidden>
+      <header class="intro">
+        <img src="icons/icon.svg" alt="" width="56" height="56">
+        <div>
+          <h1 id="setup-title" tabindex="-1">Triominos-Zähler</h1>
+          <p>Punkte zählen für 2 bis 5 Spieler.</p>
+        </div>
+      </header>
+
+      <form id="setup-form" class="card" novalidate>
+        <fieldset class="field">
+          <legend>Anzahl Spieler</legend>
+          <div class="segmented">
+            <input type="radio" name="count" id="count-2" value="2">
+            <label for="count-2">2</label>
+            <input type="radio" name="count" id="count-3" value="3">
+            <label for="count-3">3</label>
+            <input type="radio" name="count" id="count-4" value="4">
+            <label for="count-4">4</label>
+            <input type="radio" name="count" id="count-5" value="5">
+            <label for="count-5">5</label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend>Namen <span class="muted">(optional)</span></legend>
+          <div id="name-fields" class="name-grid"></div>
+        </fieldset>
+
+        <div class="field">
+          <label for="target-select" class="field-label">Spiel endet bei</label>
+          <select id="target-select"></select>
+        </div>
+
+        <div class="field">
+          <label class="check">
+            <input type="checkbox" id="deduct">
+            <span>
+              Eigene Restpunkte abziehen
+              <small>Wer noch Steine auf der Hand hat, verliert deren Augen. Der Gewinner erhält trotzdem die Summe aller Restpunkte der anderen.</small>
+            </span>
+          </label>
+        </div>
+
+        <button type="submit" class="btn primary big block">Spiel starten</button>
+        <button type="button" id="back-to-game" class="btn ghost block" hidden>Zurück zum laufenden Spiel</button>
+      </form>
+    </section>
+
+    <!-- ───────── Spielstand ───────── -->
+    <section id="screen-game" class="screen" aria-labelledby="game-title" hidden>
+      <header class="topbar">
+        <div>
+          <p id="game-meta" class="eyebrow"></p>
+          <h1 id="game-title" tabindex="-1">Spielstand</h1>
+        </div>
+        <div class="top-actions">
+          <button type="button" id="undo-btn" class="btn ghost small">Letzte Runde ↶</button>
+          <button type="button" id="new-btn" class="btn ghost small">Neues Spiel</button>
+        </div>
+      </header>
+
+      <section id="banner" class="banner" aria-live="polite" hidden>
+        <h2 id="banner-title"></h2>
+        <div class="actions">
+          <button type="button" id="banner-new" class="btn light">Neues Spiel</button>
+          <button type="button" id="banner-continue" class="btn ghost">Ohne Ziel weiterspielen</button>
+        </div>
+      </section>
+
+      <div id="scoreboard" class="scoreboard"></div>
+
+      <div class="cta-bar">
+        <button type="button" id="round-btn" class="btn primary big block">+ Runde eintragen</button>
+      </div>
+
+      <details id="history" class="history">
+        <summary>Rundenverlauf (<span id="round-count">0</span>)</summary>
+        <ol id="history-list"></ol>
+      </details>
+    </section>
+  </main>
+
+  <!-- ───────── Runde eintragen ───────── -->
+  <dialog id="round-dialog" class="sheet" aria-labelledby="round-title">
+    <form id="round-form" class="sheet-form">
+      <div class="sheet-head">
+        <h2 id="round-title">Runde eintragen</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+      </div>
+
+      <div class="sheet-body">
+        <fieldset class="field">
+          <legend>Wer hat die Runde gewonnen?</legend>
+          <div id="winner-choices" class="winner-grid"></div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend>Restpunkte der anderen <span class="muted">(Augen auf den übrigen Steinen)</span></legend>
+          <div id="remaining-fields" class="remaining"></div>
+        </fieldset>
+
+        <p id="round-summary" class="summary" aria-live="polite"></p>
+      </div>
+
+      <div class="sheet-foot">
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button type="submit" id="save-round" class="btn primary" disabled>Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ───────── Bestätigung ───────── -->
+  <dialog id="confirm-dialog" class="sheet confirm" aria-labelledby="confirm-title">
+    <form method="dialog" class="confirm-form">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
+      <div class="sheet-foot">
+        <button value="cancel" class="btn ghost">Abbrechen</button>
+        <button value="ok" id="confirm-ok" class="btn primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <noscript>Bitte JavaScript aktivieren, damit der Zähler funktioniert.</noscript>
+</body>
+</html>

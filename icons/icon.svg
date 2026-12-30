@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Triominos-Zähler">
+  <rect width="512" height="512" rx="112" fill="#1f7a72"/>
+  <polygon points="256,102 102,399 410,399" fill="#fffdf8"/>
+  <circle cx="256" cy="220" r="33" fill="#c2410c"/>
+  <circle cx="179" cy="338" r="33" fill="#1d6fa3"/>
+  <circle cx="333" cy="338" r="33" fill="#a16207"/>
+</svg>
