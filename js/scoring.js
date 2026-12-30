@@ -1,30 +1,53 @@
 /**
- * Spiellogik für den Triominos-Zähler (ohne DOM, daher gut testbar).
+ * Spiellogik für Triominos nach der Spielanleitung (ohne DOM, daher testbar).
  *
- * Ein Spiel besteht aus Spielern, einem Zielwert und einer Liste von Runden.
- * Jede Runde speichert den Gewinner und die Restpunkte aller anderen Spieler.
- * Der Punktestand wird immer aus den Runden berechnet. Dadurch ist
- * „Letzte Runde rückgängig“ trivial und es gibt keine doppelte Buchführung.
+ * Ein Spiel besteht aus Runden. Jede Aktion wird als Ereignis gespeichert:
+ *   round  – Runde beginnt, Startspieler
+ *   draw   – aktueller Spieler zieht einen Stein
+ *   pass   – aktueller Spieler setzt aus (Vorrat leer)
+ *   play   – aktueller Spieler legt einen Stein (Augensumme + Bonus)
+ *   end    – Runde endet: ausgelegt (Gewinner) oder blockiert (niemand kann legen)
+ * Punktestand und Zustand werden daraus berechnet (analyze).
+ * „Rückgängig“ entfernt einfach das letzte Ereignis.
  *
- * Regeln:
- *  - Der Gewinner erhält die Summe der Restpunkte aller anderen Spieler.
- *  - Optional („Eigene Restpunkte abziehen“): Jeder andere Spieler verliert
- *    seine eigenen Restpunkte. Der Gewinner verliert nie etwas.
+ * Punkteregeln:
+ *   - Gelegter Stein: Augensumme der drei Seiten (0 bis 18) plus Bonus.
+ *   - Jeder gezogene Stein: −5. Wer drei Steine zieht und nicht anlegen kann: zusätzlich −10.
+ *   - Letzter Stein gelegt: +25 und die Restpunkte aller anderen Spieler.
+ *   - Blockiert: Jeder zieht seine eigenen Restpunkte ab.
+ *   - Erreicht ein Spieler das Ziel, ist die laufende Runde die letzte.
+ *     Der höchste Stand gewinnt. Bei Gleichstand an der Spitze wird weitergespielt.
  */
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
 export const DEFAULT_TARGET = 400;
-/** Vorgaben für das Auswahlfeld. `null` bedeutet „ohne Ziel“, das Spiel wird manuell beendet. */
+/** Vorgaben für das Auswahlfeld. `null` bedeutet „ohne Ziel“. */
 export const TARGET_OPTIONS = [100, 150, 200, 250, 300, 400, null];
-export const MAX_REMAINING = 999;
 const MAX_TARGET = 9999;
 const MAX_NAME_LENGTH = 20;
 
-/** Gültig sind `null` (ohne Ziel) oder eine positive ganze Zahl. */
-export function isValidTarget(target) {
-  return target === null || (Number.isInteger(target) && target > 0 && target <= MAX_TARGET);
-}
+export const TILE_COUNT = 56;
+export const MAX_TILE_VALUE = 18;
+export const MAX_DRAWS = 3;
+export const DRAW_PENALTY = 5;
+export const STUCK_PENALTY = 10;
+export const OUT_BONUS = 25;
+export const MAX_REMAINING = 999;
+
+/** Steine pro Spieler zu Beginn. Für 5 Spieler ist keine Angabe bekannt. */
+const HAND_SIZE = { 2: 9, 3: 7, 4: 7 };
+
+export const BONUS_OPTIONS = [
+  { value: 0, label: 'Kein Bonus' },
+  { value: 40, label: 'Brücke' },
+  { value: 50, label: 'Sechseck' },
+  { value: 60, label: 'Doppeltes Sechseck' },
+  { value: 70, label: 'Dreifaches Sechseck' },
+];
+const BONUS_VALUES = BONUS_OPTIONS.map((bonus) => bonus.value);
+
+/* ───────────── Eingaben prüfen ───────────── */
 
 /** Bereinigt einen Spielernamen: Whitespace zusammenfassen, Länge begrenzen. */
 export function cleanName(name, fallback = '') {
@@ -35,6 +58,11 @@ export function cleanName(name, fallback = '') {
   return cleaned || fallback;
 }
 
+/** Gültig sind `null` (ohne Ziel) oder eine positive ganze Zahl. */
+export function isValidTarget(target) {
+  return target === null || (Number.isInteger(target) && target > 0 && target <= MAX_TARGET);
+}
+
 /** Macht aus einer beliebigen Eingabe eine ganze Zahl zwischen 0 und MAX_REMAINING. */
 export function clampPoints(value) {
   const n = Math.round(Number(value));
@@ -42,10 +70,7 @@ export function clampPoints(value) {
   return Math.min(MAX_REMAINING, Math.max(0, n));
 }
 
-/** Höchster Augenwert eines Steins: drei Seiten mit je 0 bis 6 Augen. */
-export const MAX_TILE_VALUE = 18;
-
-/** Ein Stein zählt als Summe seiner drei Seiten (0 bis 18). */
+/** Ein Stein zählt als Summe seiner drei Seiten. */
 export function isValidTileValue(value) {
   return Number.isInteger(value) && value >= 0 && value <= MAX_TILE_VALUE;
 }
@@ -55,8 +80,16 @@ export function tileSum(tiles) {
   return tiles.reduce((sum, value) => sum + value, 0);
 }
 
-/** Erstellt ein neues Spiel. Wirft RangeError bei ungültigen Eingaben. */
-export function createGame({ names, target = DEFAULT_TARGET, deductOwn = false } = {}) {
+/** Anzahl Steine im Vorrat, oder `null`, wenn die Spielerzahl keine feste Startzahl hat. */
+export function stockFor(playerCount, drawsTotal) {
+  const hand = HAND_SIZE[playerCount];
+  if (hand === undefined) return null;
+  return TILE_COUNT - playerCount * hand - drawsTotal;
+}
+
+/* ───────────── Spiel anlegen und Aktionen ───────────── */
+
+export function createGame({ names, target = DEFAULT_TARGET } = {}) {
   const list = Array.isArray(names) ? names : [];
   if (list.length < MIN_PLAYERS || list.length > MAX_PLAYERS) {
     throw new RangeError(`Spieleranzahl muss zwischen ${MIN_PLAYERS} und ${MAX_PLAYERS} liegen.`);
@@ -67,12 +100,11 @@ export function createGame({ names, target = DEFAULT_TARGET, deductOwn = false }
   return {
     players: list.map((name, i) => ({ name: cleanName(name, `Spieler ${i + 1}`) })),
     target,
-    deductOwn: Boolean(deductOwn),
-    rounds: [],
+    events: [],
   };
 }
 
-/** Liefert eine neue Spielversion mit geändertem Zielwert. */
+/** Liefert eine Spielversion mit neuem Zielwert. */
 export function withTarget(game, target) {
   if (!isValidTarget(target)) {
     throw new RangeError('Ungültige Zielpunktzahl.');
@@ -80,61 +112,207 @@ export function withTarget(game, target) {
   return { ...game, target };
 }
 
-/**
- * Berechnet, was eine Runde an Punkten bewirkt.
- * Gibt die Änderung pro Spieler (`deltas`) und den Gewinn des Gewinners (`gain`) zurück.
- */
-export function roundEffect(game, round) {
-  const n = game.players.length;
-  const deltas = new Array(n).fill(0);
-  let gain = 0;
-  for (let i = 0; i < n; i++) {
-    if (i === round.winner) continue;
-    const points = round.remaining[i] ?? 0;
-    gain += points;
-    if (game.deductOwn) deltas[i] -= points;
-  }
-  deltas[round.winner] += gain;
-  return { deltas, gain };
+function withEvent(game, event) {
+  return { ...game, events: [...game.events, event] };
 }
 
-/** Punktestand aller Spieler (gleiche Reihenfolge wie game.players). */
-export function scores(game) {
-  const totals = new Array(game.players.length).fill(0);
-  for (const round of game.rounds) {
-    const { deltas } = roundEffect(game, round);
-    deltas.forEach((delta, i) => {
-      totals[i] += delta;
-    });
+function requireOpenRound(state) {
+  if (!state.open) {
+    throw new RangeError('Keine laufende Runde. Bitte zuerst eine Runde starten.');
   }
-  return totals;
+}
+
+export function startRound(game, starter) {
+  const state = analyze(game);
+  if (state.open) throw new RangeError('Die laufende Runde muss zuerst beendet werden.');
+  if (state.finished) throw new RangeError('Das Spiel ist bereits beendet.');
+  if (!Number.isInteger(starter) || starter < 0 || starter >= game.players.length) {
+    throw new RangeError('Unbekannter Startspieler.');
+  }
+  return withEvent(game, { type: 'round', starter });
+}
+
+export function drawTile(game) {
+  const state = analyze(game);
+  requireOpenRound(state);
+  if (state.stock !== null && state.stock <= 0) {
+    throw new RangeError('Der Vorrat ist leer.');
+  }
+  return withEvent(game, { type: 'draw' });
+}
+
+export function passTurn(game) {
+  const state = analyze(game);
+  requireOpenRound(state);
+  if (state.stock !== null && state.stock > 0) {
+    throw new RangeError('Aussetzen ist nur bei leerem Vorrat erlaubt.');
+  }
+  return withEvent(game, { type: 'pass' });
+}
+
+export function playTile(game, value, bonus = 0) {
+  requireOpenRound(analyze(game));
+  if (!isValidTileValue(value)) throw new RangeError('Ungültige Augenzahl.');
+  if (!BONUS_VALUES.includes(bonus)) throw new RangeError('Ungültiger Bonus.');
+  return withEvent(game, { type: 'play', value, bonus });
 }
 
 /**
- * Fügt eine Runde hinzu und gibt ein neues Spiel zurück.
- * `remaining` enthält die Restpunkte pro Spieler. Der Eintrag des Gewinners wird ignoriert.
+ * Beendet die Runde.
+ * `winner` ist der Spieler, der ausgelegt hat, oder `null` bei Blockade.
+ * `remaining` enthält die Restpunkte aller Spieler (der Eintrag des Gewinners wird ignoriert).
  */
-export function addRound(game, winner, remaining) {
+export function endRound(game, { winner = null, remaining = [] } = {}) {
+  requireOpenRound(analyze(game));
   const n = game.players.length;
-  if (!Number.isInteger(winner) || winner < 0 || winner >= n) {
+  if (winner !== null && (!Number.isInteger(winner) || winner < 0 || winner >= n)) {
     throw new RangeError('Unbekannter Gewinner.');
   }
   const values = Array.from({ length: n }, (_, i) =>
     i === winner ? 0 : clampPoints(remaining?.[i]),
   );
-  return { ...game, rounds: [...game.rounds, { winner, remaining: values }] };
+  return withEvent(game, { type: 'end', winner, remaining: values });
 }
 
-/** Entfernt die letzte Runde. */
-export function undoLastRound(game) {
-  if (game.rounds.length === 0) return game;
-  return { ...game, rounds: game.rounds.slice(0, -1) };
+/** Entfernt das letzte Ereignis. */
+export function undoLast(game) {
+  if (game.events.length === 0) return game;
+  return { ...game, events: game.events.slice(0, -1) };
+}
+
+/* ───────────── Auswertung ───────────── */
+
+/** Punkte eines Zugs: gelegter Stein plus Bonus, abzüglich Zieh-Strafen. */
+export function turnPoints(turn) {
+  let points = turn.played ? turn.played.value + turn.played.bonus : 0;
+  points -= DRAW_PENALTY * turn.draws;
+  if (turn.closed && !turn.played && !turn.pass && turn.draws >= MAX_DRAWS) {
+    points -= STUCK_PENALTY;
+  }
+  return points;
+}
+
+/** Erster Spieler, der nach dem letzten Zug an der Reihe ist (im Uhrzeigersinn). */
+function nextPlayerOf(round, n) {
+  const last = round.turns[round.turns.length - 1];
+  if (!last) return round.starter;
+  return (last.player + 1) % n;
+}
+
+/** Liefert den offenen Zug oder legt einen neuen an. */
+function turnFor(round, n) {
+  const last = round.turns[round.turns.length - 1];
+  if (last && !last.closed) return last;
+  const turn = { player: nextPlayerOf(round, n), draws: 0, played: null, pass: false, closed: false };
+  round.turns.push(turn);
+  return turn;
 }
 
 /**
- * Indizes aller Spieler mit dem höchsten positiven Stand.
- * Bei Gleichstand sind das mehrere Spieler. Liegt der Höchststand bei 0 oder darunter, ist die Liste leer.
+ * Wertet alle Ereignisse aus.
+ * Liefert Punktestände, Rundenübersicht und den aktuellen Zustand.
  */
+export function analyze(game) {
+  const n = game.players.length;
+  const rounds = [];
+
+  for (const event of game.events) {
+    if (event.type === 'round') {
+      rounds.push({ starter: event.starter, turns: [], drawsTotal: 0, end: null });
+      continue;
+    }
+    const round = rounds[rounds.length - 1];
+    if (!round || round.end) continue;
+
+    if (event.type === 'end') {
+      round.end = { winner: event.winner, remaining: event.remaining };
+      continue;
+    }
+
+    const turn = turnFor(round, n);
+    if (event.type === 'draw') {
+      turn.draws += 1;
+      round.drawsTotal += 1;
+      if (turn.draws >= MAX_DRAWS && !turn.played) turn.closed = true;
+    } else if (event.type === 'pass') {
+      turn.pass = true;
+      turn.closed = true;
+    } else if (event.type === 'play') {
+      turn.played = { value: event.value, bonus: event.bonus };
+      turn.closed = true;
+    }
+  }
+
+  const scores = new Array(n).fill(0);
+  const roundSummaries = rounds.map((round) => {
+    const points = new Array(n).fill(0);
+    for (const turn of round.turns) {
+      points[turn.player] += turnPoints(turn);
+    }
+    if (round.end) {
+      const { winner, remaining } = round.end;
+      if (winner === null) {
+        for (let i = 0; i < n; i++) points[i] -= remaining[i] ?? 0;
+      } else {
+        let gain = OUT_BONUS;
+        for (let i = 0; i < n; i++) {
+          if (i !== winner) gain += remaining[i] ?? 0;
+        }
+        points[winner] += gain;
+      }
+    }
+    points.forEach((value, i) => {
+      scores[i] += value;
+    });
+    return {
+      starter: round.starter,
+      turns: round.turns,
+      drawsTotal: round.drawsTotal,
+      end: round.end,
+      points,
+    };
+  });
+
+  const last = rounds[rounds.length - 1] ?? null;
+  const open = Boolean(last && !last.end);
+  let player = null;
+  let turn = null;
+  let stock = null;
+  if (open) {
+    const lastTurn = last.turns[last.turns.length - 1];
+    if (lastTurn && !lastTurn.closed) {
+      turn = lastTurn;
+      player = lastTurn.player;
+    } else {
+      player = nextPlayerOf(last, n);
+    }
+    stock = stockFor(n, last.drawsTotal);
+  }
+
+  const reached = game.target !== null && scores.some((value) => value >= game.target);
+  let winner = null;
+  if (reached && !open && rounds.length > 0) {
+    const top = Math.max(...scores);
+    const leaders = scores.reduce((acc, value, i) => (value === top ? [...acc, i] : acc), []);
+    if (leaders.length === 1) winner = leaders[0];
+  }
+
+  return {
+    scores,
+    rounds: roundSummaries,
+    roundCount: rounds.length,
+    open,
+    player,
+    turn,
+    drawsInTurn: turn ? turn.draws : 0,
+    stock,
+    finished: winner !== null,
+    winner,
+    lastRoundPending: reached && winner === null,
+  };
+}
+
+/** Indizes aller Spieler mit dem höchsten positiven Stand (mehrere bei Gleichstand). */
 export function leaderIndices(totals) {
   const max = Math.max(...totals);
   if (!(max > 0)) return [];
@@ -144,17 +322,4 @@ export function leaderIndices(totals) {
 /** Platzierung pro Spieler (1 = führt, gleiche Stände teilen sich einen Platz). */
 export function rankings(totals) {
   return totals.map((value) => 1 + totals.filter((other) => other > value).length);
-}
-
-/**
- * Index des Siegers, sobald ein Spieler das Ziel erreicht hat und allein an der Spitze steht.
- * Ohne Ziel oder bei Gleichstand an der Spitze gibt es noch keinen Sieger (`null`).
- */
-export function gameWinner(game) {
-  if (game.target === null || game.rounds.length === 0) return null;
-  const totals = scores(game);
-  const max = Math.max(...totals);
-  if (max < game.target) return null;
-  const leaders = totals.reduce((acc, value, i) => (value === max ? [...acc, i] : acc), []);
-  return leaders.length === 1 ? leaders[0] : null;
 }

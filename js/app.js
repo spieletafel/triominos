@@ -1,25 +1,32 @@
 import {
+  BONUS_OPTIONS,
   DEFAULT_TARGET,
+  DRAW_PENALTY,
+  MAX_DRAWS,
+  MAX_PLAYERS,
   MAX_REMAINING,
   MAX_TILE_VALUE,
+  MIN_PLAYERS,
+  OUT_BONUS,
+  STUCK_PENALTY,
   TARGET_OPTIONS,
-  tileSum,
-  addRound,
+  analyze,
   cleanName,
   clampPoints,
   createGame,
-  gameWinner,
+  drawTile,
+  endRound,
   leaderIndices,
+  passTurn,
+  playTile,
   rankings,
-  roundEffect,
-  scores,
-  undoLastRound,
+  startRound,
+  tileSum,
+  undoLast,
   withTarget,
-  MIN_PLAYERS,
-  MAX_PLAYERS,
 } from './scoring.js';
 
-const STORAGE_KEY = 'triominos-zaehler:v1';
+const STORAGE_KEY = 'triominos-zaehler:v2';
 const MINUS = '\u2212';
 
 /* ───────────────────────── Hilfsfunktionen ───────────────────────── */
@@ -51,25 +58,28 @@ function el(tag, props = {}, ...children) {
 const playerColor = (index) => ({ '--c': `var(--p${index})` });
 const initial = (name) => (name.trim().charAt(0) || '?').toUpperCase();
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `${MINUS}${Math.abs(value)}` : '0');
+const STUCK_TOTAL = DRAW_PENALTY * MAX_DRAWS + STUCK_PENALTY;
+
+/** Entfernt leere Einträge (null, false), bevor sie an replaceChildren gehen. */
+const nodes = (...items) => items.filter((item) => item !== null && item !== undefined && item !== false);
 
 function toast(message) {
   const node = $('#toast');
   node.textContent = message;
   node.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => node.classList.remove('show'), 2600);
+  toast.timer = setTimeout(() => node.classList.remove('show'), 2800);
 }
 
 /* ───────────────────────── Speicher ───────────────────────── */
 
 function isStoredGame(data) {
   return (
-    data &&
+    Boolean(data) &&
     Array.isArray(data.players) &&
     data.players.length >= MIN_PLAYERS &&
     data.players.length <= MAX_PLAYERS &&
-    Array.isArray(data.rounds) &&
-    data.rounds.every((r) => Number.isInteger(r.winner) && Array.isArray(r.remaining))
+    Array.isArray(data.events)
   );
 }
 
@@ -97,12 +107,37 @@ function saveGame() {
 
 let game = loadGame();
 
-/** Eingaben im Einstellungsformular. Bleiben erhalten, auch wenn die Spieleranzahl wechselt. */
-const draft = { count: MIN_PLAYERS, names: [], target: DEFAULT_TARGET, deductOwn: false };
+/** Eingaben im Einstellungsformular. */
+const draft = { count: MIN_PLAYERS, names: [], target: DEFAULT_TARGET };
 
-/** Zustand des Dialogs „Runde eintragen“. */
-let roundWinner = null;
-let roundPoints = [];
+/** Auswahl im Zug-Dialog. */
+const turnChoice = { value: null, bonus: 0, last: false };
+
+/** Auswahl im Dialog „Rundenende“. */
+const endChoice = {
+  mode: null, // 'out' | 'blocked' | null
+  winner: null,
+  points: [],
+  tiles: [],
+  tilesOpen: new Set(),
+  rows: [],
+};
+
+/**
+ * Führt eine Aktion aus, speichert und zeichnet neu.
+ * Fehler (z. B. „Vorrat ist leer“) erscheinen als Hinweis, der Stand bleibt unverändert.
+ */
+function run(action) {
+  try {
+    game = action(game);
+    saveGame();
+    render();
+    return true;
+  } catch (error) {
+    toast(error.message);
+    return false;
+  }
+}
 
 /* ───────────────────────── Bestätigungsdialog ───────────────────────── */
 
@@ -172,7 +207,6 @@ function syncSetupForm() {
     radio.checked = Number(radio.value) === draft.count;
   }
   $('#target-select').value = draft.target === null ? 'none' : String(draft.target);
-  $('#deduct').checked = draft.deductOwn;
   renderNameFields();
 }
 
@@ -181,54 +215,71 @@ function openSetup() {
     draft.count = game.players.length;
     draft.names = game.players.map((p) => p.name);
     draft.target = game.target;
-    draft.deductOwn = game.deductOwn;
   }
   syncSetupForm();
   $('#back-to-game').hidden = !game;
   showScreen('setup');
 }
 
-/* ───────────────────────── Spielstand anzeigen ───────────────────────── */
+/* ───────────────────────── Anzeige ───────────────────────── */
 
-function renderGame() {
-  const totals = scores(game);
-  const winner = gameWinner(game);
-  const leaders = leaderIndices(totals);
-  const ranks = rankings(totals);
+function render() {
+  const s = analyze(game);
+  renderMeta(s);
+  renderBanner(s);
+  renderScoreboard(s);
+  renderRoundPanel(s);
+  renderHistory(s);
+  $('#undo-btn').disabled = game.events.length === 0;
+}
 
+function renderMeta(s) {
+  const stock = s.open ? (s.stock === null ? 'Vorrat unbekannt' : `Vorrat ${s.stock}`) : null;
   $('#game-meta').textContent = [
-    `Runde ${game.rounds.length + 1}`,
-    game.target === null ? 'ohne Ziel' : `Ziel: ${game.target} Punkte`,
-    game.deductOwn ? 'eigene Restpunkte abziehen' : null,
+    `Runde ${Math.max(1, s.roundCount)}`,
+    game.target === null ? 'ohne Ziel' : `Ziel ${game.target} Punkte`,
+    stock,
   ]
     .filter(Boolean)
     .join(' · ');
+}
 
+function renderBanner(s) {
   const banner = $('#banner');
-  banner.hidden = winner === null;
-  if (winner !== null) {
-    $('#banner-title').textContent = `${game.players[winner].name} gewinnt mit ${totals[winner]} Punkten!`;
+  banner.hidden = !s.finished && !s.lastRoundPending;
+  banner.classList.toggle('soft', !s.finished);
+  $('#banner-actions').hidden = !s.finished;
+  if (s.finished) {
+    $('#banner-title').textContent = `${game.players[s.winner].name} gewinnt mit ${s.scores[s.winner]} Punkten!`;
+  } else {
+    $('#banner-title').textContent =
+      'Letzte Runde: Ein Spieler hat das Ziel erreicht. Diese Runde wird noch zu Ende gespielt.';
   }
+}
+
+function renderScoreboard(s) {
+  const totals = s.scores;
+  const leaders = leaderIndices(totals);
+  const ranks = rankings(totals);
+  const target = game.target;
 
   $('#scoreboard').replaceChildren(
     ...game.players.map((player, i) => {
       const score = totals[i];
-      const isWinner = winner === i;
+      const isWinner = s.winner === i;
+      const isTurn = s.open && s.player === i;
       const isLeader = leaders.includes(i);
-      const badge = isWinner ? 'Sieger' : isLeader && winner === null ? 'Führt' : null;
-      const target = game.target;
+      const badge = isWinner ? 'Sieger' : isTurn ? 'Am Zug' : isLeader ? 'Führt' : null;
       const percent = target ? Math.max(0, Math.min(100, (score / target) * 100)) : 0;
       const status =
         target === null
-          ? game.rounds.length
-            ? `Platz ${ranks[i]}`
-            : 'Noch keine Runde'
+          ? `Platz ${ranks[i]}`
           : `Platz ${ranks[i]} · noch ${Math.max(0, target - score)} bis ${target}`;
 
       return el(
         'article',
         {
-          class: `player-card${isWinner || isLeader ? ' is-leader' : ''}`,
+          class: `player-card${isWinner || isLeader ? ' is-leader' : ''}${isTurn ? ' is-turn' : ''}`,
           style: playerColor(i),
           'aria-label': `${player.name}: ${score} Punkte`,
         },
@@ -258,27 +309,74 @@ function renderGame() {
       );
     }),
   );
-
-  $('#undo-btn').disabled = game.rounds.length === 0;
-  renderHistory();
 }
 
-function renderHistory() {
-  $('#round-count').textContent = String(game.rounds.length);
-  const items = game.rounds
+function renderRoundPanel(s) {
+  const panel = $('#round-panel');
+  panel.hidden = s.finished;
+  if (s.finished) {
+    panel.replaceChildren();
+    return;
+  }
+
+  if (s.open) {
+    const name = game.players[s.player].name;
+    panel.replaceChildren(
+      ...nodes(
+      el('p', { class: 'eyebrow', text: 'Am Zug' }),
+      el('h2', { class: 'turn-name', text: name, style: playerColor(s.player) }),
+      s.drawsInTurn
+        ? el('p', { class: 'hint', text: `In diesem Zug gezogen: ${s.drawsInTurn} von ${MAX_DRAWS}` })
+        : null,
+      el('button', {
+        type: 'button',
+        class: 'btn primary big block',
+        text: `Zug von ${name}`,
+        onclick: openTurnDialog,
+      }),
+      el('button', {
+        type: 'button',
+        class: 'btn ghost block',
+        text: 'Runde beenden',
+        onclick: () => openEndDialog(null),
+      }),
+      ),
+    );
+  } else {
+    panel.replaceChildren(
+      el('p', {
+        class: 'eyebrow',
+        text: s.roundCount ? `Runde ${s.roundCount} beendet` : 'Noch keine Runde',
+      }),
+      el('button', {
+        type: 'button',
+        class: 'btn primary big block',
+        text: `Runde ${s.roundCount + 1} starten`,
+        onclick: openStartDialog,
+      }),
+    );
+  }
+}
+
+function renderHistory(s) {
+  $('#round-count').textContent = String(s.rounds.length);
+  const items = s.rounds
     .map((round, index) => ({ round, number: index + 1 }))
     .reverse()
     .map(({ round, number }) => {
-      const { deltas, gain } = roundEffect(game, round);
-      const winnerName = game.players[round.winner].name;
+      let title = `Runde ${number}: läuft`;
+      if (round.end) {
+        title =
+          round.end.winner === null
+            ? `Runde ${number}: niemand konnte mehr legen`
+            : `Runde ${number}: ${game.players[round.end.winner].name} hat ausgelegt`;
+      }
+      const detail = game.players.map((p, i) => `${p.name} ${signed(round.points[i])}`).join(' · ');
       return el(
         'li',
         {},
-        el('p', { class: 'round-title', text: `Runde ${number} · ${winnerName} +${gain}` }),
-        el('p', {
-          class: 'round-detail',
-          text: game.players.map((p, i) => `${p.name} ${signed(deltas[i])}`).join(' · '),
-        }),
+        el('p', { class: 'round-title', text: title }),
+        el('p', { class: 'round-detail', text: `${detail} · ${round.turns.length} Züge` }),
       );
     });
 
@@ -287,10 +385,13 @@ function renderHistory() {
   );
 }
 
-/* ───────────────────────── Runde eintragen ───────────────────────── */
+/* ───────────────────────── Startspieler ───────────────────────── */
 
-function renderWinnerChoices() {
-  $('#winner-choices').replaceChildren(
+function openStartDialog() {
+  const s = analyze(game);
+  if (s.finished || s.open) return;
+  $('#start-title').textContent = `Wer beginnt Runde ${s.roundCount + 1}?`;
+  $('#start-choices').replaceChildren(
     ...game.players.map((player, i) =>
       el(
         'button',
@@ -298,87 +399,319 @@ function renderWinnerChoices() {
           type: 'button',
           class: 'winner-choice',
           style: playerColor(i),
-          'aria-pressed': 'false',
-          onclick: () => selectWinner(i),
+          onclick: () => {
+            if (run((g) => startRound(g, i))) $('#start-dialog').close();
+          },
         },
         el('span', { class: 'avatar', 'aria-hidden': 'true', text: initial(player.name) }),
         el('span', { class: 'pname', text: player.name }),
       ),
     ),
   );
+  $('#start-dialog').showModal();
 }
 
-function markWinnerChoice() {
-  $$('.winner-choice').forEach((button, i) => {
-    button.setAttribute('aria-pressed', String(i === roundWinner));
-  });
+/* ───────────────────────── Zug ───────────────────────── */
+
+function openTurnDialog() {
+  if (!analyze(game).open) return;
+  turnChoice.value = null;
+  turnChoice.bonus = 0;
+  turnChoice.last = false;
+  renderTurnDialog();
+  $('#turn-dialog').showModal();
 }
 
-function selectWinner(index) {
-  roundWinner = index;
-  markWinnerChoice();
-  renderRemainingFields();
-  updateRoundSummary();
+function renderTurnDialog() {
+  const s = analyze(game);
+  const name = game.players[s.player].name;
+  $('#turn-title').textContent = `Zug von ${name}`;
+
+  const values = Array.from({ length: MAX_TILE_VALUE + 1 }, (_, v) => v);
+  const stockText = s.stock === null ? 'Vorrat unbekannt (5 Spieler)' : `Vorrat ${s.stock}`;
+  const canDraw = s.stock === null || s.stock > 0;
+  const canPass = s.stock === null || s.stock === 0;
+  const playLabel =
+    turnChoice.value === null
+      ? 'Stein legen'
+      : `Stein legen (+${turnChoice.value + turnChoice.bonus} Punkte)`;
+
+  $('#turn-body').replaceChildren(
+    ...nodes(
+    el('p', {
+      class: 'hint',
+      text: `In diesem Zug gezogen: ${s.drawsInTurn} von ${MAX_DRAWS} · ${stockText}`,
+    }),
+    el(
+      'fieldset',
+      { class: 'field' },
+      el('legend', { text: 'Augensumme des gelegten Steins (alle drei Seiten)' }),
+      el(
+        'div',
+        { class: 'tile-grid' },
+        ...values.map((value) =>
+          el('button', {
+            type: 'button',
+            class: 'tile-chip',
+            text: String(value),
+            'aria-label': `${value} Augen`,
+            'aria-pressed': String(turnChoice.value === value),
+            onclick: () => {
+              turnChoice.value = value;
+              renderTurnDialog();
+            },
+          }),
+        ),
+      ),
+    ),
+    el(
+      'fieldset',
+      { class: 'field' },
+      el('legend', { text: 'Bonus' }),
+      el(
+        'div',
+        { class: 'option-list' },
+        ...BONUS_OPTIONS.map((bonus) =>
+          el(
+            'button',
+            {
+              type: 'button',
+              class: 'option',
+              'aria-pressed': String(turnChoice.bonus === bonus.value),
+              onclick: () => {
+                turnChoice.bonus = bonus.value;
+                renderTurnDialog();
+              },
+            },
+            el('span', { text: bonus.label }),
+            el('strong', { text: bonus.value ? `+${bonus.value}` : '0' }),
+          ),
+        ),
+      ),
+    ),
+    el(
+      'label',
+      { class: 'check' },
+      el('input', {
+        type: 'checkbox',
+        checked: turnChoice.last,
+        onchange: (event) => {
+          turnChoice.last = event.target.checked;
+        },
+      }),
+      el('span', { text: 'Das ist mein letzter Stein (die Runde endet)' }),
+    ),
+    el('button', {
+      type: 'button',
+      class: 'btn primary big block',
+      text: playLabel,
+      disabled: turnChoice.value === null,
+      onclick: playChosen,
+    }),
+    el('p', { class: 'section-title', text: 'Oder nicht legen' }),
+    el('button', {
+      type: 'button',
+      class: 'btn ghost block',
+      text: `Stein ziehen (${MINUS}${DRAW_PENALTY})`,
+      disabled: !canDraw,
+      onclick: drawChosen,
+    }),
+    canPass
+      ? el('button', {
+          type: 'button',
+          class: 'btn ghost block',
+          text: 'Aussetzen (Vorrat leer)',
+          onclick: passChosen,
+        })
+      : null,
+    el(
+      'p',
+      { class: 'rule-note' },
+      `Jeder gezogene Stein kostet ${DRAW_PENALTY} Punkte. Wer ${MAX_DRAWS} Steine zieht und nicht anlegen kann, zahlt zusätzlich ${STUCK_PENALTY} Punkte. Danach ist der nächste Spieler am Zug.`,
+    ),
+    ),
+  );
 }
 
-/*
- * Restpunkte pro Spieler können auf zwei Wegen erfasst werden:
- *  - als Summe (Zahl eingeben oder mit +1/+5/+10 erhöhen)
- *  - pro Stein: jeder Stein wird mit seiner Augensumme (0 bis 18) hinzugefügt.
- *    Die Summe der Steine ersetzt dann den Wert und ist nicht mehr direkt änderbar.
+function playChosen() {
+  const player = analyze(game).player;
+  const last = turnChoice.last;
+  const total = turnChoice.value + turnChoice.bonus;
+  const ok = run((g) => playTile(g, turnChoice.value, turnChoice.bonus));
+  if (!ok) return;
+  toast(`${game.players[player].name}: +${total} Punkte`);
+  $('#turn-dialog').close();
+  if (last) openEndDialog({ winner: player });
+}
+
+function drawChosen() {
+  const before = analyze(game).player;
+  if (!run((g) => drawTile(g))) return;
+  const s = analyze(game);
+  if (s.player !== before) {
+    $('#turn-dialog').close();
+    toast(`Nicht legbar: ${MINUS}${STUCK_TOTAL} Punkte. Der nächste Spieler ist am Zug.`);
+  } else {
+    renderTurnDialog();
+  }
+}
+
+function passChosen() {
+  if (run((g) => passTurn(g))) {
+    $('#turn-dialog').close();
+    toast('Ausgesetzt. Der nächste Spieler ist am Zug.');
+  }
+}
+
+/* ───────────────────────── Rundenende ───────────────────────── */
+
+/**
+ * Öffnet den Dialog zum Rundenende.
+ * `preset` = { winner } wenn der Spieler gerade den letzten Stein gelegt hat.
  */
-let roundTiles = [];
-let tilesOpen = new Set();
-let rowNodes = [];
-
-function setTilesOpen(index, open) {
-  if (open) tilesOpen.add(index);
-  else tilesOpen.delete(index);
+function openEndDialog(preset) {
+  if (!analyze(game).open) return;
+  endChoice.mode = preset ? 'out' : null;
+  endChoice.winner = preset ? preset.winner : null;
+  endChoice.points = game.players.map(() => 0);
+  endChoice.tiles = game.players.map(() => []);
+  endChoice.tilesOpen = new Set();
+  endChoice.rows = [];
+  renderEndDialog();
+  $('#end-dialog').showModal();
 }
 
-function refreshRow(index) {
-  const node = remainingRow(index);
-  if (rowNodes[index]) rowNodes[index].replaceWith(node);
-  rowNodes[index] = node;
-  updateRoundSummary();
+function renderEndDialog() {
+  const outcome = $('#end-outcome');
+  outcome.replaceChildren(
+    ...game.players.map((player, i) =>
+      el(
+        'button',
+        {
+          type: 'button',
+          class: 'winner-choice',
+          style: playerColor(i),
+          'aria-pressed': String(endChoice.mode === 'out' && endChoice.winner === i),
+          onclick: () => selectOutcome('out', i),
+        },
+        el('span', { class: 'avatar', 'aria-hidden': 'true', text: initial(player.name) }),
+        el('span', { class: 'pname', text: `${player.name} hat ausgelegt` }),
+      ),
+    ),
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'option wide',
+        'aria-pressed': String(endChoice.mode === 'blocked'),
+        onclick: () => selectOutcome('blocked', null),
+      },
+      el('span', { text: 'Niemand kann mehr legen (Blockade)' }),
+    ),
+  );
+  renderEndRows();
+  updateEndSummary();
+}
+
+function selectOutcome(mode, winner) {
+  endChoice.mode = mode;
+  endChoice.winner = winner;
+  renderEndDialog();
+}
+
+/** Spieler, deren Restpunkte eingegeben werden müssen. */
+function endPlayers() {
+  return game.players.map((_, i) => i).filter((i) => endChoice.mode === 'blocked' || i !== endChoice.winner);
+}
+
+function renderEndRows() {
+  const box = $('#end-rows');
+  endChoice.rows = [];
+  if (!endChoice.mode) {
+    box.replaceChildren(el('p', { class: 'hint', text: 'Bitte zuerst festlegen, wie die Runde endet.' }));
+    return;
+  }
+  box.replaceChildren(
+    ...endPlayers().map((i) => {
+      const node = endRow(i);
+      endChoice.rows[i] = node;
+      return node;
+    }),
+  );
+}
+
+function refreshEndRow(index) {
+  const node = endRow(index);
+  if (endChoice.rows[index]) endChoice.rows[index].replaceWith(node);
+  endChoice.rows[index] = node;
+  updateEndSummary();
 }
 
 function addTile(index, value) {
-  if (roundTiles[index].length === 0 && roundPoints[index] > 0) {
+  if (endChoice.tiles[index].length === 0 && endChoice.points[index] > 0) {
     toast('Die Summe wurde durch die Steine ersetzt.');
   }
-  roundTiles[index] = [...roundTiles[index], value];
-  roundPoints[index] = tileSum(roundTiles[index]);
-  refreshRow(index);
+  endChoice.tiles[index] = [...endChoice.tiles[index], value];
+  endChoice.points[index] = tileSum(endChoice.tiles[index]);
+  refreshEndRow(index);
 }
 
 function removeTile(index, position) {
-  roundTiles[index] = roundTiles[index].filter((_, i) => i !== position);
-  roundPoints[index] = tileSum(roundTiles[index]);
-  refreshRow(index);
+  endChoice.tiles[index] = endChoice.tiles[index].filter((_, i) => i !== position);
+  endChoice.points[index] = tileSum(endChoice.tiles[index]);
+  refreshEndRow(index);
 }
 
 function clearTiles(index) {
-  roundTiles[index] = [];
-  roundPoints[index] = 0;
-  refreshRow(index);
+  endChoice.tiles[index] = [];
+  endChoice.points[index] = 0;
+  refreshEndRow(index);
 }
 
-function tileEntry(index) {
+/** Eingabe der Restpunkte eines Spielers: als Summe oder pro Stein. */
+function endRow(index) {
   const name = game.players[index].name;
-  const tiles = roundTiles[index];
-  const open = tilesOpen.has(index);
-  const count = tiles.length;
+  const tiles = endChoice.tiles[index];
+  const usesTiles = tiles.length > 0;
+  const open = endChoice.tilesOpen.has(index);
+
+  const input = el('input', {
+    type: 'number',
+    inputmode: 'numeric',
+    min: 0,
+    max: MAX_REMAINING,
+    step: 1,
+    value: String(endChoice.points[index]),
+    'aria-label': `Restpunkte von ${name}`,
+    class: 'points-input',
+    readonly: usesTiles,
+  });
+
+  const setValue = (value) => {
+    endChoice.points[index] = clampPoints(value);
+    input.value = String(endChoice.points[index]);
+    updateEndSummary();
+  };
+  input.addEventListener('input', () => {
+    if (input.value === '' || usesTiles) return;
+    endChoice.points[index] = clampPoints(input.value);
+    updateEndSummary();
+  });
+  input.addEventListener('change', () => setValue(input.value));
+  input.addEventListener('focus', () => input.select());
+
+  const step = (delta) => () => setValue(endChoice.points[index] + delta);
 
   const toggle = el('button', {
     type: 'button',
     class: 'tile-toggle',
     'aria-expanded': String(open),
     'aria-controls': `tiles-${index}`,
-    text: count ? `Steine (${count})` : 'Steine erfassen',
+    text: usesTiles ? `Steine (${tiles.length})` : 'Steine erfassen',
     onclick: () => {
-      setTilesOpen(index, !open);
-      refreshRow(index);
+      if (open) endChoice.tilesOpen.delete(index);
+      else endChoice.tilesOpen.add(index);
+      refreshEndRow(index);
     },
   });
 
@@ -386,7 +719,7 @@ function tileEntry(index) {
     ? el(
         'div',
         { class: 'tile-panel', id: `tiles-${index}` },
-        el('p', { class: 'hint', text: 'Augen des Steins antippen (Summe aller drei Seiten):' }),
+        el('p', { class: 'hint', text: 'Augen jedes Steins antippen (Summe aller drei Seiten):' }),
         el(
           'div',
           { class: 'tile-grid' },
@@ -400,9 +733,8 @@ function tileEntry(index) {
             }),
           ),
         ),
-        count === 0
-          ? el('p', { class: 'hint', text: 'Noch keine Steine erfasst.' })
-          : el(
+        usesTiles
+          ? el(
               'ul',
               { class: 'tile-list', 'aria-label': `Steine von ${name}` },
               ...tiles.map((value, position) =>
@@ -418,8 +750,9 @@ function tileEntry(index) {
                   }),
                 ),
               ),
-            ),
-        count > 0
+            )
+          : el('p', { class: 'hint', text: 'Noch keine Steine erfasst.' }),
+        usesTiles
           ? el('button', {
               type: 'button',
               class: 'btn ghost small',
@@ -430,47 +763,18 @@ function tileEntry(index) {
       )
     : null;
 
-  return { toggle, panel, count };
-}
-
-function remainingRow(index) {
-  const name = game.players[index].name;
-  const usesTiles = roundTiles[index].length > 0;
-  const input = el('input', {
-    type: 'number',
-    inputmode: 'numeric',
-    min: 0,
-    max: MAX_REMAINING,
-    step: 1,
-    value: String(roundPoints[index]),
-    'aria-label': `Restpunkte von ${name}`,
-    class: 'points-input',
-    readonly: usesTiles,
-  });
-
-  const setValue = (value) => {
-    roundPoints[index] = clampPoints(value);
-    input.value = String(roundPoints[index]);
-    updateRoundSummary();
-  };
-  input.addEventListener('input', () => {
-    if (input.value === '') return;
-    roundPoints[index] = clampPoints(input.value);
-    updateRoundSummary();
-  });
-  input.addEventListener('change', () => setValue(input.value));
-  input.addEventListener('focus', () => input.select());
-
-  const step = (delta) => () => setValue(roundPoints[index] + delta);
-  const { toggle, panel, count } = tileEntry(index);
-
   return el(
     'div',
     { class: 'remaining-row', style: playerColor(index) },
     el(
       'div',
       { class: 'remaining-head' },
-      el('div', { class: 'remaining-name' }, el('span', { class: 'dot', 'aria-hidden': 'true' }), el('span', { text: name })),
+      el(
+        'div',
+        { class: 'remaining-name' },
+        el('span', { class: 'dot', 'aria-hidden': 'true' }),
+        el('span', { text: name }),
+      ),
       toggle,
     ),
     el(
@@ -483,77 +787,70 @@ function remainingRow(index) {
       el('button', { type: 'button', class: 'step', text: '+10', 'aria-label': `${name}: 10 mehr`, onclick: step(10), disabled: usesTiles }),
     ),
     usesTiles
-      ? el('p', { class: 'hint', text: `Summe aus ${count} ${count === 1 ? 'Stein' : 'Steinen'}` })
+      ? el('p', { class: 'hint', text: `Summe aus ${tiles.length} ${tiles.length === 1 ? 'Stein' : 'Steinen'}` })
       : null,
     panel,
   );
 }
 
-function renderRemainingFields() {
-  const box = $('#remaining-fields');
-  if (roundWinner === null) {
-    rowNodes = [];
-    box.replaceChildren(el('p', { class: 'hint', text: 'Tippe oben auf den Gewinner der Runde.' }));
-    return;
-  }
-  rowNodes = [];
-  const rows = game.players.flatMap((_, i) => {
-    if (i === roundWinner) return [];
-    const node = remainingRow(i);
-    rowNodes[i] = node;
-    return [node];
-  });
-  box.replaceChildren(...rows);
-}
-
-function updateRoundSummary() {
-  const summary = $('#round-summary');
-  const save = $('#save-round');
-  if (roundWinner === null) {
-    summary.textContent = 'Noch kein Gewinner ausgewählt.';
+function updateEndSummary() {
+  const summary = $('#end-summary');
+  const save = $('#end-save');
+  if (!endChoice.mode) {
+    summary.textContent = 'Noch nicht festgelegt, wie die Runde endet.';
     save.disabled = true;
     return;
   }
-  const remaining = roundPoints.map((value, i) => (i === roundWinner ? 0 : value));
-  const { deltas } = roundEffect(game, { winner: roundWinner, remaining });
-  summary.textContent =
-    'Ergebnis: ' + game.players.map((p, i) => `${p.name} ${signed(deltas[i])}`).join(' · ');
   save.disabled = false;
+
+  if (endChoice.mode === 'out') {
+    const winner = endChoice.winner;
+    let rest = 0;
+    game.players.forEach((_, i) => {
+      if (i !== winner) rest += endChoice.points[i];
+    });
+    summary.textContent =
+      `${game.players[winner].name}: +${OUT_BONUS} Bonus + ${rest} Restpunkte der anderen = +${OUT_BONUS + rest}. ` +
+      'Die anderen verlieren nichts.';
+  } else {
+    summary.textContent =
+      'Jeder zieht seine Restpunkte ab: ' +
+      game.players.map((p, i) => `${p.name} ${MINUS}${endChoice.points[i]}`).join(' · ');
+  }
 }
 
-function openRoundDialog() {
-  roundWinner = null;
-  roundPoints = game.players.map(() => 0);
-  roundTiles = game.players.map(() => []);
-  tilesOpen = new Set();
-  rowNodes = [];
-  renderWinnerChoices();
-  renderRemainingFields();
-  updateRoundSummary();
-  $('#round-dialog').showModal();
-}
-
-function saveRound(event) {
-  event.preventDefault();
-  if (roundWinner === null) return;
-
-  const winnerName = game.players[roundWinner].name;
-  game = addRound(game, roundWinner, roundPoints);
-  const last = game.rounds[game.rounds.length - 1];
-  const { gain } = roundEffect(game, last);
-  saveGame();
-  $('#round-dialog').close();
-  renderGame();
-
-  const over = gameWinner(game);
-  toast(
-    over === null
-      ? `Runde gespeichert: ${winnerName} +${gain}`
-      : `${game.players[over].name} hat das Spiel gewonnen!`,
-  );
+function saveEndRound() {
+  const winner = endChoice.mode === 'out' ? endChoice.winner : null;
+  const remaining = [...endChoice.points];
+  if (run((g) => endRound(g, { winner, remaining }))) {
+    $('#end-dialog').close();
+    const s = analyze(game);
+    if (s.finished) {
+      toast(`${game.players[s.winner].name} gewinnt das Spiel!`);
+    } else {
+      toast('Runde beendet.');
+    }
+  }
 }
 
 /* ───────────────────────── Ereignisse ───────────────────────── */
+
+function describeLastEvent(event) {
+  switch (event.type) {
+    case 'round':
+      return 'Der Rundenstart';
+    case 'draw':
+      return 'Der gezogene Stein';
+    case 'pass':
+      return 'Das Aussetzen';
+    case 'play':
+      return `Der Stein mit ${event.value + event.bonus} Punkten`;
+    case 'end':
+      return 'Das Rundenende';
+    default:
+      return 'Die letzte Aktion';
+  }
+}
 
 function bindEvents() {
   for (const radio of $$('input[name=count]')) {
@@ -573,16 +870,12 @@ function bindEvents() {
     draft.target = value === 'none' ? null : Number(value);
   });
 
-  $('#deduct').addEventListener('change', (event) => {
-    draft.deductOwn = event.target.checked;
-  });
-
   $('#setup-form').addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (game && game.rounds.length > 0) {
+    if (game && game.events.length > 0) {
       const ok = await confirmDialog({
         title: 'Laufendes Spiel ersetzen?',
-        text: `Das aktuelle Spiel mit ${game.rounds.length} Runde${game.rounds.length === 1 ? '' : 'n'} wird gelöscht.`,
+        text: `Das aktuelle Spiel mit ${analyze(game).rounds.length} Runde(n) wird gelöscht.`,
         okLabel: 'Ersetzen',
         danger: true,
       });
@@ -591,50 +884,42 @@ function bindEvents() {
     const names = Array.from({ length: draft.count }, (_, i) =>
       cleanName(draft.names[i], `Spieler ${i + 1}`),
     );
-    game = createGame({ names, target: draft.target, deductOwn: draft.deductOwn });
+    game = createGame({ names, target: draft.target });
     saveGame();
-    renderGame();
+    render();
     showScreen('game');
-    toast('Viel Erfolg!');
+    openStartDialog();
   });
 
   $('#back-to-game').addEventListener('click', () => {
-    renderGame();
+    render();
     showScreen('game');
   });
 
-  $('#round-btn').addEventListener('click', openRoundDialog);
 
-  $('#round-form').addEventListener('submit', saveRound);
+  $('#end-save').addEventListener('click', saveEndRound);
 
   for (const button of $$('[data-close]')) {
     button.addEventListener('click', () => button.closest('dialog').close());
   }
 
   $('#undo-btn').addEventListener('click', async () => {
-    const last = game.rounds[game.rounds.length - 1];
+    const last = game.events[game.events.length - 1];
     if (!last) return;
     const ok = await confirmDialog({
-      title: 'Letzte Runde entfernen?',
-      text: `Die Runde mit dem Gewinner ${game.players[last.winner].name} wird gelöscht. Die Punkte werden zurückgenommen.`,
-      okLabel: 'Entfernen',
+      title: 'Letzte Aktion zurücknehmen?',
+      text: `${describeLastEvent(last)} wird rückgängig gemacht.`,
+      okLabel: 'Zurücknehmen',
       danger: true,
     });
-    if (!ok) return;
-    game = undoLastRound(game);
-    saveGame();
-    renderGame();
-    toast('Letzte Runde entfernt.');
+    if (ok && run(undoLast)) toast('Letzte Aktion zurückgenommen.');
   });
 
   $('#new-btn').addEventListener('click', () => openSetup());
   $('#banner-new').addEventListener('click', () => openSetup());
 
   $('#banner-continue').addEventListener('click', () => {
-    game = withTarget(game, null);
-    saveGame();
-    renderGame();
-    toast('Ohne Ziel weiterspielen. Beende das Spiel, wenn ihr fertig seid.');
+    if (run((g) => withTarget(g, null))) toast('Ohne Ziel weiterspielen. Beende das Spiel, wenn ihr fertig seid.');
   });
 }
 
@@ -645,7 +930,7 @@ function init() {
   bindEvents();
 
   if (game) {
-    renderGame();
+    render();
     showScreen('game');
   } else {
     draft.count = MIN_PLAYERS;

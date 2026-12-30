@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Triominos-Zähler</title>
-  <meta name="description" content="Punkte zählen für Triominos – für 2 bis 5 Spieler.">
+  <meta name="description" content="Punkte zählen für Triominos nach der Spielanleitung, für 2 bis 5 Spieler.">
   <meta name="theme-color" content="#1f7a72">
   <meta name="color-scheme" content="light dark">
   <meta name="mobile-web-app-capable" content="yes">
@@ -27,7 +27,7 @@
         <img src="icons/icon.svg" alt="" width="56" height="56">
         <div>
           <h1 id="setup-title" tabindex="-1">Triominos-Zähler</h1>
-          <p>Punkte zählen für 2 bis 5 Spieler.</p>
+          <p>Punkte zählen nach der Spielanleitung, für 2 bis 5 Spieler.</p>
         </div>
       </header>
 
@@ -47,23 +47,14 @@
         </fieldset>
 
         <fieldset class="field">
-          <legend>Namen <span class="muted">(optional)</span></legend>
+          <legend>Namen <span class="muted">(optional, im Uhrzeigersinn)</span></legend>
           <div id="name-fields" class="name-grid"></div>
         </fieldset>
 
         <div class="field">
           <label for="target-select" class="field-label">Spiel endet bei</label>
           <select id="target-select"></select>
-        </div>
-
-        <div class="field">
-          <label class="check">
-            <input type="checkbox" id="deduct">
-            <span>
-              Eigene Restpunkte abziehen
-              <small>Wer noch Steine auf der Hand hat, verliert deren Augen. Der Gewinner erhält trotzdem die Summe aller Restpunkte der anderen.</small>
-            </span>
-          </label>
+          <p class="rule-note">Offiziell sind es 400 Punkte. Erreicht ein Spieler das Ziel, wird die laufende Runde noch zu Ende gespielt. Danach gewinnt der höchste Stand.</p>
         </div>
 
         <button type="submit" class="btn primary big block">Spiel starten</button>
@@ -79,14 +70,14 @@
           <h1 id="game-title" tabindex="-1">Spielstand</h1>
         </div>
         <div class="top-actions">
-          <button type="button" id="undo-btn" class="btn ghost small">Letzte Runde ↶</button>
+          <button type="button" id="undo-btn" class="btn ghost small">Letzte Aktion ↶</button>
           <button type="button" id="new-btn" class="btn ghost small">Neues Spiel</button>
         </div>
       </header>
 
       <section id="banner" class="banner" aria-live="polite" hidden>
         <h2 id="banner-title"></h2>
-        <div class="actions">
+        <div id="banner-actions" class="actions">
           <button type="button" id="banner-new" class="btn light">Neues Spiel</button>
           <button type="button" id="banner-continue" class="btn ghost">Ohne Ziel weiterspielen</button>
         </div>
@@ -94,9 +85,7 @@
 
       <div id="scoreboard" class="scoreboard"></div>
 
-      <div class="cta-bar">
-        <button type="button" id="round-btn" class="btn primary big block">+ Runde eintragen</button>
-      </div>
+      <section id="round-panel" class="round-panel" aria-label="Aktuelle Runde"></section>
 
       <details id="history" class="history">
         <summary>Rundenverlauf (<span id="round-count">0</span>)</summary>
@@ -105,33 +94,53 @@
     </section>
   </main>
 
-  <!-- ───────── Runde eintragen ───────── -->
-  <dialog id="round-dialog" class="sheet" aria-labelledby="round-title">
-    <form id="round-form" class="sheet-form">
+  <!-- ───────── Zug ───────── -->
+  <dialog id="turn-dialog" class="sheet" aria-labelledby="turn-title">
+    <div class="sheet-form">
       <div class="sheet-head">
-        <h2 id="round-title">Runde eintragen</h2>
+        <h2 id="turn-title">Zug</h2>
         <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
       </div>
+      <div id="turn-body" class="sheet-body"></div>
+    </div>
+  </dialog>
 
+  <!-- ───────── Rundenende ───────── -->
+  <dialog id="end-dialog" class="sheet" aria-labelledby="end-title">
+    <form id="end-form" class="sheet-form" method="dialog">
+      <div class="sheet-head">
+        <h2 id="end-title">Runde beenden</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+      </div>
       <div class="sheet-body">
         <fieldset class="field">
-          <legend>Wer hat die Runde gewonnen?</legend>
-          <div id="winner-choices" class="winner-grid"></div>
+          <legend>Wie endet die Runde?</legend>
+          <div id="end-outcome" class="winner-grid"></div>
         </fieldset>
-
         <fieldset class="field">
-          <legend>Restpunkte der anderen <span class="muted">(Augen auf den übrigen Steinen)</span></legend>
-          <div id="remaining-fields" class="remaining"></div>
+          <legend>Restpunkte auf den Steinen <span class="muted">(Augen je Stein)</span></legend>
+          <div id="end-rows" class="remaining"></div>
         </fieldset>
-
-        <p id="round-summary" class="summary" aria-live="polite"></p>
+        <p id="end-summary" class="summary" aria-live="polite"></p>
       </div>
-
       <div class="sheet-foot">
         <button type="button" class="btn ghost" data-close>Abbrechen</button>
-        <button type="submit" id="save-round" class="btn primary" disabled>Speichern</button>
+        <button type="button" id="end-save" class="btn primary" disabled>Runde speichern</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- ───────── Startspieler ───────── -->
+  <dialog id="start-dialog" class="sheet confirm" aria-labelledby="start-title">
+    <div class="sheet-form">
+      <div class="sheet-head">
+        <h2 id="start-title">Wer beginnt?</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div id="start-choices" class="winner-grid"></div>
+      </div>
+    </div>
   </dialog>
 
   <!-- ───────── Bestätigung ───────── -->

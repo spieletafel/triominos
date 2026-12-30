@@ -1,165 +1,181 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addRound,
+  analyze,
   cleanName,
   clampPoints,
   createGame,
+  drawTile,
+  endRound,
   isValidTileValue,
-  tileSum,
-  gameWinner,
   leaderIndices,
+  passTurn,
+  playTile,
   rankings,
-  roundEffect,
-  scores,
-  undoLastRound,
+  startRound,
+  stockFor,
+  tileSum,
+  turnPoints,
+  undoLast,
   withTarget,
 } from '../js/scoring.js';
 
 const names = (n) => Array.from({ length: n }, (_, i) => `P${i + 1}`);
+const newGame = (n = 2, options = {}) => createGame({ names: names(n), ...options });
 
-test('createGame akzeptiert 2 bis 5 Spieler', () => {
-  for (let n = 2; n <= 5; n++) {
-    assert.equal(createGame({ names: names(n) }).players.length, n);
-  }
+test('createGame akzeptiert 2 bis 5 Spieler und lehnt andere Zahlen ab', () => {
+  for (let n = 2; n <= 5; n++) assert.equal(newGame(n).players.length, n);
+  assert.throws(() => newGame(1), RangeError);
+  assert.throws(() => newGame(6), RangeError);
 });
 
-test('createGame lehnt 1 und 6 Spieler ab', () => {
-  assert.throws(() => createGame({ names: names(1) }), RangeError);
-  assert.throws(() => createGame({ names: names(6) }), RangeError);
-  assert.throws(() => createGame({ names: [] }), RangeError);
+test('Standardziel ist 400 und ungültige Ziele werden abgelehnt', () => {
+  assert.equal(newGame().target, 400);
+  assert.equal(newGame(2, { target: null }).target, null);
+  assert.throws(() => newGame(2, { target: 0 }), RangeError);
+  assert.throws(() => newGame(2, { target: '400' }), RangeError);
 });
 
-test('createGame vergibt Standardnamen für leere Namen', () => {
-  const game = createGame({ names: ['Anna', '   ', ''] });
+test('Leere Namen bekommen Standardnamen, Namen werden bereinigt', () => {
+  const game = createGame({ names: ['  Anna   Maria ', '', 'x'.repeat(40)] });
   assert.deepEqual(
     game.players.map((p) => p.name),
-    ['Anna', 'Spieler 2', 'Spieler 3'],
+    ['Anna Maria', 'Spieler 2', 'x'.repeat(20)],
   );
-});
-
-test('createGame verwendet 400 als Standardziel und lehnt unbekannte Ziele ab', () => {
-  assert.equal(createGame({ names: names(2) }).target, 400);
-  assert.equal(createGame({ names: names(2), target: null }).target, null);
-  assert.equal(createGame({ names: names(2), target: 50 }).target, 50);
-  assert.throws(() => createGame({ names: names(2), target: 0 }), RangeError);
-  assert.throws(() => createGame({ names: names(2), target: -5 }), RangeError);
-  assert.throws(() => createGame({ names: names(2), target: '200' }), RangeError);
-});
-
-test('cleanName kürzt und normalisiert Whitespace', () => {
-  assert.equal(cleanName('  Anna   Maria  '), 'Anna Maria');
-  assert.equal(cleanName('x'.repeat(50)).length, 20);
   assert.equal(cleanName(undefined, 'Fallback'), 'Fallback');
 });
 
-test('clampPoints erzwingt ganze Zahlen zwischen 0 und 999', () => {
+test('clampPoints und isValidTileValue begrenzen Eingaben', () => {
   assert.equal(clampPoints(-5), 0);
-  assert.equal(clampPoints('12'), 12);
-  assert.equal(clampPoints(3.6), 4);
   assert.equal(clampPoints(5000), 999);
   assert.equal(clampPoints('abc'), 0);
-});
-
-test('Gewinner erhält die Summe der Restpunkte der anderen', () => {
-  let game = createGame({ names: names(3), target: null });
-  game = addRound(game, 0, [0, 12, 30]);
-  assert.deepEqual(scores(game), [42, 0, 0]);
-});
-
-test('Ohne Abzugsoption verlieren die anderen nichts', () => {
-  let game = createGame({ names: names(2), target: null, deductOwn: false });
-  game = addRound(game, 1, [7, 0]);
-  assert.deepEqual(scores(game), [0, 7]);
-  game = addRound(game, 0, [0, 4]);
-  assert.deepEqual(scores(game), [4, 7]);
-});
-
-test('Mit Abzugsoption verliert jeder andere seine eigenen Restpunkte', () => {
-  let game = createGame({ names: names(3), target: null, deductOwn: true });
-  game = addRound(game, 0, [0, 5, 18]);
-  assert.deepEqual(scores(game), [23, -5, -18]);
-  assert.deepEqual(roundEffect(game, game.rounds[0]).deltas, [23, -5, -18]);
-});
-
-test('addRound ignoriert den Eintrag des Gewinners und schneidet Werte ab', () => {
-  const game = addRound(createGame({ names: names(2) }), 0, [99, 1500]);
-  assert.deepEqual(game.rounds[0].remaining, [0, 999]);
-});
-
-test('addRound lehnt unbekannte Gewinner ab', () => {
-  const game = createGame({ names: names(2) });
-  assert.throws(() => addRound(game, 2, [0, 0]), RangeError);
-  assert.throws(() => addRound(game, -1, [0, 0]), RangeError);
-});
-
-test('addRound verändert das ursprüngliche Spiel nicht', () => {
-  const game = createGame({ names: names(2) });
-  addRound(game, 0, [0, 3]);
-  assert.equal(game.rounds.length, 0);
-});
-
-test('undoLastRound entfernt genau die letzte Runde', () => {
-  let game = createGame({ names: names(2), target: null });
-  game = addRound(game, 0, [0, 3]);
-  game = addRound(game, 1, [9, 0]);
-  game = undoLastRound(game);
-  assert.deepEqual(scores(game), [3, 0]);
-  assert.equal(undoLastRound(createGame({ names: names(2) })).rounds.length, 0);
-});
-
-test('gameWinner: kein Sieger vor Erreichen des Ziels', () => {
-  let game = createGame({ names: names(2), target: 50 });
-  game = addRound(game, 0, [0, 49]);
-  assert.equal(gameWinner(game), null);
-});
-
-test('gameWinner: Sieger, sobald das Ziel erreicht und allein an der Spitze', () => {
-  let game = createGame({ names: names(2), target: 50 });
-  game = addRound(game, 1, [50, 0]);
-  assert.equal(gameWinner(game), 1);
-});
-
-test('gameWinner: Gleichstand an der Spitze ergibt keinen Sieger', () => {
-  let game = createGame({ names: names(2), target: 10 });
-  game = addRound(game, 0, [0, 10]);
-  game = addRound(game, 1, [10, 0]);
-  assert.deepEqual(scores(game), [10, 10]);
-  assert.equal(gameWinner(game), null);
-});
-
-test('gameWinner: ohne Ziel gibt es nie einen Sieger', () => {
-  let game = createGame({ names: names(2), target: null });
-  game = addRound(game, 0, [0, 999]);
-  assert.equal(gameWinner(game), null);
-});
-
-test('withTarget setzt ein neues Ziel und lehnt ungültige Werte ab', () => {
-  const game = createGame({ names: names(2), target: 100 });
-  assert.equal(withTarget(game, null).target, null);
-  assert.equal(withTarget(game, 77).target, 77);
-  assert.throws(() => withTarget(game, 0), RangeError);
-});
-
-test('leaderIndices liefert alle Spieler mit dem Höchststand, nur bei positivem Stand', () => {
-  assert.deepEqual(leaderIndices([3, 9, 9]), [1, 2]);
-  assert.deepEqual(leaderIndices([0, 0]), []);
-  assert.deepEqual(leaderIndices([-2, -1]), []);
-});
-
-test('rankings vergibt gleiche Plätze bei Gleichstand', () => {
-  assert.deepEqual(rankings([10, 30, 10, 5]), [2, 1, 2, 4]);
-});
-
-test('tileSum addiert die Augen einzelner Steine', () => {
-  assert.equal(tileSum([]), 0);
+  assert.equal(isValidTileValue(18), true);
+  assert.equal(isValidTileValue(19), false);
+  assert.equal(isValidTileValue(2.5), false);
   assert.equal(tileSum([0, 5, 18]), 23);
 });
 
-test('isValidTileValue akzeptiert nur ganze Werte von 0 bis 18', () => {
-  assert.equal(isValidTileValue(0), true);
-  assert.equal(isValidTileValue(18), true);
-  assert.equal(isValidTileValue(19), false);
-  assert.equal(isValidTileValue(-1), false);
-  assert.equal(isValidTileValue(2.5), false);
+test('Gelegter Stein zählt seine Augensumme, Bonus kommt dazu', () => {
+  let game = startRound(newGame(2), 0);
+  game = playTile(game, 12);
+  assert.deepEqual(analyze(game).scores, [12, 0]);
+
+  game = playTile(game, 5, 40); // Brücke
+  assert.deepEqual(analyze(game).scores, [12, 45]);
+});
+
+test('Die Reihenfolge ist im Uhrzeigersinn, der Startspieler beginnt', () => {
+  let game = startRound(newGame(3), 1);
+  assert.equal(analyze(game).player, 1);
+  game = playTile(game, 3);
+  assert.equal(analyze(game).player, 2);
+  game = playTile(game, 3);
+  assert.equal(analyze(game).player, 0);
+});
+
+test('Jeder gezogene Stein kostet 5 Punkte, der Spieler bleibt am Zug', () => {
+  let game = startRound(newGame(2), 0);
+  game = drawTile(game);
+  assert.equal(analyze(game).player, 0);
+  game = playTile(game, 7);
+  assert.deepEqual(analyze(game).scores, [2, 0]); // 7 − 5
+});
+
+test('Drei Ziehungen ohne Anlegen kosten 25 Punkte und beenden den Zug', () => {
+  let game = startRound(newGame(2), 0);
+  for (let i = 0; i < 3; i++) game = drawTile(game);
+  const state = analyze(game);
+  assert.deepEqual(state.scores, [-25, 0]);
+  assert.equal(state.player, 1, 'nächster Spieler ist am Zug');
+  assert.equal(state.turn, null);
+});
+
+test('turnPoints: Stein nach drei Ziehungen zählt mit Strafe, Aussetzen ohne Abzug', () => {
+  assert.equal(turnPoints({ draws: 3, played: { value: 10, bonus: 0 }, pass: false, closed: true }), -5);
+  assert.equal(turnPoints({ draws: 3, played: null, pass: false, closed: true }), -25);
+  assert.equal(turnPoints({ draws: 0, played: null, pass: true, closed: true }), 0);
+});
+
+test('Ziehen ist bei leerem Vorrat nicht möglich, Aussetzen nur dann', () => {
+  let game = startRound(newGame(2), 0);
+  assert.throws(() => passTurn(game), RangeError, 'Vorrat ist noch nicht leer');
+  // 2 Spieler mit je 9 Steinen: 56 − 18 = 38 Steine im Vorrat.
+  assert.equal(stockFor(2, 0), 38);
+  assert.equal(stockFor(3, 0), 35);
+  assert.equal(stockFor(4, 0), 28);
+  assert.equal(stockFor(5, 0), null, 'bei 5 Spielern ist die Startzahl nicht bekannt');
+  while (analyze(game).stock > 0) game = drawTile(game);
+  assert.throws(() => drawTile(game), RangeError);
+  game = passTurn(game);
+  assert.equal(analyze(game).player, 1);
+});
+
+test('Auslegen: Gewinner erhält 25 Punkte plus Restpunkte der anderen', () => {
+  let game = startRound(newGame(3), 0);
+  game = playTile(game, 10);
+  game = endRound(game, { winner: 0, remaining: [0, 8, 30] });
+  const state = analyze(game);
+  assert.deepEqual(state.scores, [10 + 25 + 8 + 30, 0, 0]);
+  assert.equal(state.open, false);
+});
+
+test('Blockade: jeder zieht seine Restpunkte ab', () => {
+  let game = startRound(newGame(2), 0);
+  game = playTile(game, 9);
+  game = endRound(game, { winner: null, remaining: [5, 12] });
+  assert.deepEqual(analyze(game).scores, [9 - 5, -12]);
+});
+
+test('Ohne offene Runde ist kein Zug möglich, und eine offene Runde blockiert den Start', () => {
+  const game = newGame(2);
+  assert.throws(() => playTile(game, 3), RangeError);
+  const running = startRound(game, 0);
+  assert.throws(() => startRound(running, 1), RangeError);
+});
+
+test('Ein Spieler über dem Ziel: die laufende Runde ist die letzte', () => {
+  let game = startRound(newGame(2, { target: 50 }), 0);
+  game = playTile(game, 18, 70); // 88 Punkte
+  let state = analyze(game);
+  assert.equal(state.lastRoundPending, true);
+  assert.equal(state.finished, false, 'Spiel läuft, bis die Runde beendet ist');
+
+  game = endRound(game, { winner: 0, remaining: [0, 3] });
+  state = analyze(game);
+  assert.equal(state.finished, true);
+  assert.equal(state.winner, 0);
+});
+
+test('Gleichstand an der Spitze: Das Spiel geht nach der Runde weiter', () => {
+  let game = startRound(newGame(2, { target: 50 }), 0);
+  game = playTile(game, 18, 40); // Spieler 1: 58 Punkte
+  game = playTile(game, 18, 40); // Spieler 2: 58 Punkte
+  game = endRound(game, { winner: null, remaining: [0, 0] });
+  const state = analyze(game);
+  assert.deepEqual(state.scores, [58, 58]);
+  assert.equal(state.finished, false);
+  assert.equal(state.lastRoundPending, true);
+});
+
+test('Ohne Ziel endet das Spiel nie automatisch', () => {
+  let game = startRound(newGame(2, { target: null }), 0);
+  game = playTile(game, 18, 70);
+  game = endRound(game, { winner: 0, remaining: [0, 0] });
+  assert.equal(analyze(game).finished, false);
+  assert.equal(analyze(withTarget(game, 50)).finished, true);
+});
+
+test('undoLast entfernt genau das letzte Ereignis', () => {
+  let game = startRound(newGame(2), 0);
+  game = playTile(game, 7);
+  game = playTile(game, 9);
+  game = undoLast(game);
+  assert.deepEqual(analyze(game).scores, [7, 0]);
+  assert.equal(undoLast(newGame()).events.length, 0);
+});
+
+test('leaderIndices und rankings', () => {
+  assert.deepEqual(leaderIndices([3, 9, 9]), [1, 2]);
+  assert.deepEqual(leaderIndices([0, 0]), []);
+  assert.deepEqual(rankings([10, 30, 10, 5]), [2, 1, 2, 4]);
 });
