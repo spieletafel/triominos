@@ -431,7 +431,6 @@ function startPanel(s) {
 function turnPanel(s) {
   const name = game.players[s.player].name;
   const values = Array.from({ length: MAX_TILE_VALUE + 1 }, (_, v) => v);
-  const stockText = s.stock === null ? 'Vorrat unbekannt (5 Spieler)' : `Vorrat ${s.stock}`;
   const canDraw = (s.stock === null || s.stock > 0) && s.drawsInTurn < MAX_DRAWS;
   const canStuck = s.drawsInTurn >= MAX_DRAWS;
   const canPass = s.stock === null || s.stock === 0;
@@ -443,7 +442,7 @@ function turnPanel(s) {
     { class: 'panel-body', style: playerColor(s.player) },
     el('p', { class: 'eyebrow', text: 'Am Zug' }),
     el('h2', { class: 'panel-title turn-name', text: `Zug von ${name}` }),
-    el('p', { class: 'hint', text: `In diesem Zug gezogen: ${s.drawsInTurn} von ${MAX_DRAWS} · ${stockText}` }),
+    drawStat(s),
 
     el(
       'fieldset',
@@ -553,6 +552,34 @@ function turnPanel(s) {
       'p',
       { class: 'rule-note' },
       `Jeder gezogene Stein kostet ${DRAW_PENALTY} Punkte. Nach dem dritten Stein darf er noch gelegt werden. Kann man auch den nicht anlegen, kostet der Zug zusätzlich ${STUCK_PENALTY} Punkte.`,
+    ),
+  );
+}
+
+/** Zählt die Steine dieser Runde groß und zeigt, wie viele Ziehungen im Zug schon gemacht sind. */
+function drawStat(s) {
+  const round = s.rounds[s.rounds.length - 1];
+  const drawn = round ? round.drawsTotal : 0;
+  const stockText = s.stock === null ? 'Vorrat unbekannt (5 Spieler)' : `Vorrat ${s.stock}`;
+  return el(
+    'div',
+    { class: 'draw-stat' },
+    el(
+      'div',
+      { class: 'draw-count' },
+      el('span', { class: 'big-number', text: String(drawn), 'aria-hidden': 'true' }),
+      el('span', { class: 'draw-label', text: drawn === 1 ? 'Stein in dieser Runde gezogen' : 'Steine in dieser Runde gezogen' }),
+      el('span', { class: 'draw-sub', text: stockText }),
+    ),
+    el(
+      'div',
+      { class: 'draw-turn', role: 'img', 'aria-label': `In diesem Zug gezogen: ${s.drawsInTurn} von ${MAX_DRAWS}` },
+      el('span', { class: 'draw-label', text: 'Dieser Zug' }),
+      el(
+        'span',
+        { class: 'pips', 'aria-hidden': 'true' },
+        ...Array.from({ length: MAX_DRAWS }, (_, i) => el('span', { class: i < s.drawsInTurn ? 'pip is-on' : 'pip' })),
+      ),
     ),
   );
 }

@@ -1151,3 +1151,72 @@ dialog[open] {
 .round-panel .summary {
   margin: 0;
 }
+
+/* ───────────── Gezogene Steine ───────────── */
+
+.draw-stat {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 14px 16px;
+  background: var(--bg);
+  border-radius: 16px;
+}
+
+.draw-count {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-items: center;
+}
+
+.big-number {
+  grid-row: span 2;
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--c);
+  font-variant-numeric: tabular-nums;
+}
+
+.draw-label {
+  font-weight: 700;
+}
+
+.draw-sub {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.draw-turn {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+
+.pips {
+  display: flex;
+  gap: 6px;
+}
+
+.pip {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--c);
+  border-radius: 4px;
+}
+
+.pip.is-on {
+  background: var(--c);
+}
+
+@media (max-width: 420px) {
+  .draw-stat {
+    grid-template-columns: 1fr;
+  }
+
+  .draw-turn {
+    justify-items: start;
+  }
+}
