@@ -97,3 +97,7 @@ Die Oberfläche ist nicht automatisch getestet. Browser-Tests (Playwright) liege
 | `test/scoring.test.js` | Tests für die Punkteregeln |
 | `docs/` | Ausführliche Dokumentation |
 | `LICENSE` | MIT-Lizenz |
+
+## Marke und Hinweis
+
+„Triominos“ ist eine Marke bzw. ein geschützter Begriff des jeweiligen Rechteinhabers. Diese App ist ein **inoffizielles** Hilfsmittel zum Zählen der Punkte. Sie wurde nicht vom Hersteller des Spiels entwickelt, geprüft oder unterstützt und steht in keiner Verbindung zu ihm. Die App ist unter der MIT-Lizenz veröffentlicht (siehe `LICENSE`).
