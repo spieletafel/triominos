@@ -1,11 +1,11 @@
 import {
   BONUS_OPTIONS,
+  DEFAULT_SET,
   DEFAULT_TARGET,
   DRAW_PENALTY,
   MAX_DRAWS,
   MAX_PLAYERS,
   MAX_REMAINING,
-  MAX_TILE_VALUE,
   MIN_PLAYERS,
   OUT_BONUS,
   STUCK_PENALTY,
@@ -17,6 +17,7 @@ import {
   createGame,
   drawTile,
   endRound,
+  gameSet,
   leaderIndices,
   passTurn,
   playTile,
@@ -110,7 +111,7 @@ function saveGame() {
 let game = loadGame();
 
 /** Eingaben im Einstellungsformular. */
-const draft = { count: MIN_PLAYERS, names: [], target: DEFAULT_TARGET };
+const draft = { count: MIN_PLAYERS, names: [], target: DEFAULT_TARGET, set: DEFAULT_SET };
 
 /** Auswahl im Zug (Augen, Bonus, letzter Stein). */
 const turnChoice = { value: null, bonus: 0, last: false };
@@ -217,10 +218,25 @@ function renderNameFields() {
   );
 }
 
+/** Hinweis, wenn der Vorrat mangels bekannter Startzahl nicht angezeigt werden kann. */
+function setupNote() {
+  if (draft.set === 'large') {
+    return 'Für den großen Steinsatz ist die Startzahl noch nicht festgelegt. Der Vorrat wird deshalb nicht angezeigt.';
+  }
+  if (draft.count >= 5) {
+    return 'Für 5 oder 6 Spieler ist die Startzahl im Standardsatz nicht festgelegt. Der Vorrat wird deshalb nicht angezeigt.';
+  }
+  return '';
+}
+
 function syncSetupForm() {
   for (const radio of $$('input[name=count]')) {
     radio.checked = Number(radio.value) === draft.count;
   }
+  for (const radio of $$('input[name=set]')) {
+    radio.checked = radio.value === draft.set;
+  }
+  $('#set-note').textContent = setupNote();
   $('#target-select').value = draft.target === null ? 'none' : String(draft.target);
   renderNameFields();
 }
@@ -230,6 +246,7 @@ function openSetup() {
     draft.count = game.players.length;
     draft.names = game.players.map((p) => p.name);
     draft.target = game.target;
+    draft.set = game.set ?? DEFAULT_SET;
   }
   syncSetupForm();
   $('#back-to-game').hidden = !game;
@@ -280,6 +297,7 @@ function renderMeta(s) {
   $('#game-meta').textContent = [
     `Runde ${Math.max(1, s.roundCount)}`,
     game.target === null ? 'ohne Ziel' : `Ziel ${game.target} Punkte`,
+    `${gameSet(game).tiles} Steine`,
     stock,
   ]
     .filter(Boolean)
@@ -433,7 +451,7 @@ function startPanel(s) {
 
 function turnPanel(s) {
   const name = game.players[s.player].name;
-  const values = Array.from({ length: MAX_TILE_VALUE + 1 }, (_, v) => v);
+  const values = Array.from({ length: gameSet(game).maxValue + 1 }, (_, v) => v);
   const canDraw = (s.stock === null || s.stock > 0) && s.drawsInTurn < MAX_DRAWS;
   const canStuck = s.drawsInTurn >= MAX_DRAWS;
   const canPass = s.stock === null || s.stock === 0;
@@ -563,7 +581,7 @@ function turnPanel(s) {
 function drawStat(s) {
   const round = s.rounds[s.rounds.length - 1];
   const drawn = round ? round.drawsTotal : 0;
-  const stockText = s.stock === null ? 'Vorrat unbekannt (5 Spieler)' : `Vorrat ${s.stock}`;
+  const stockText = s.stock === null ? 'Vorrat unbekannt' : `Vorrat ${s.stock}`;
   const flash = drawFlash;
   return el(
     'div',
@@ -821,7 +839,7 @@ function endRow(index) {
         el(
           'div',
           { class: 'tile-grid' },
-          ...Array.from({ length: MAX_TILE_VALUE + 1 }, (_, value) =>
+          ...Array.from({ length: gameSet(game).maxValue + 1 }, (_, value) =>
             el('button', {
               type: 'button',
               class: 'tile-chip',
@@ -956,7 +974,16 @@ function bindEvents() {
   for (const radio of $$('input[name=count]')) {
     radio.addEventListener('change', () => {
       draft.count = Number(radio.value);
-      renderNameFields();
+      // Mit sechs Spielern braucht man mehr Steine: der große Satz ist dann vorgewählt.
+      if (draft.count === 6) draft.set = 'large';
+      syncSetupForm();
+    });
+  }
+
+  for (const radio of $$('input[name=set]')) {
+    radio.addEventListener('change', () => {
+      draft.set = radio.value;
+      $('#set-note').textContent = setupNote();
     });
   }
 
@@ -984,7 +1011,7 @@ function bindEvents() {
     const names = Array.from({ length: draft.count }, (_, i) =>
       cleanName(draft.names[i], `Spieler ${i + 1}`),
     );
-    game = createGame({ names, target: draft.target });
+    game = createGame({ names, target: draft.target, set: draft.set });
     endOpen = false;
     resetTurnChoice();
     saveGame();

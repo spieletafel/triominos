@@ -17,6 +17,7 @@
   --p2: #a16207;
   --p3: #6d28d9;
   --p4: #15803d;
+  --p5: #be185d;
 
   color-scheme: light dark;
 }
@@ -160,7 +161,7 @@ legend,
 .segmented {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
 }
 
@@ -1333,4 +1334,44 @@ dialog[open] {
   .draw-float {
     display: none;
   }
+}
+
+/* ───────────── Steinsatz wählen ───────────── */
+
+.set-options {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.set-options input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.set-options label {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.set-options label span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.set-options input:checked + label {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+
+.set-options input:focus-visible + label {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }

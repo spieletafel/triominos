@@ -25,10 +25,10 @@ import {
 const names = (n) => Array.from({ length: n }, (_, i) => `P${i + 1}`);
 const newGame = (n = 2, options = {}) => createGame({ names: names(n), ...options });
 
-test('createGame akzeptiert 2 bis 5 Spieler und lehnt andere Zahlen ab', () => {
-  for (let n = 2; n <= 5; n++) assert.equal(newGame(n).players.length, n);
+test('createGame akzeptiert 2 bis 6 Spieler und lehnt andere Zahlen ab', () => {
+  for (let n = 2; n <= 6; n++) assert.equal(newGame(n).players.length, n);
   assert.throws(() => newGame(1), RangeError);
-  assert.throws(() => newGame(6), RangeError);
+  assert.throws(() => newGame(7), RangeError);
 });
 
 test('Standardziel ist 400 und ungültige Ziele werden abgelehnt', () => {
@@ -45,6 +45,25 @@ test('Leere Namen bekommen Standardnamen, Namen werden bereinigt', () => {
     ['Anna Maria', 'Spieler 2', 'x'.repeat(20)],
   );
   assert.equal(cleanName(undefined, 'Fallback'), 'Fallback');
+});
+
+test('Großer Steinsatz: 84 Steine, Augen bis 18, bis 6 Spieler', () => {
+  assert.equal(isValidTileValue(18, 'large'), true);
+  assert.equal(isValidTileValue(18), false, 'der Standardsatz endet bei 15');
+  assert.equal(isValidTileValue(19, 'large'), false);
+  const game = createGame({ names: names(6), set: 'large' });
+  assert.equal(game.set, 'large');
+  assert.equal(analyze(startRound(game, 0)).player, 0);
+  assert.equal(analyze(playTile(startRound(game, 0), 18, 70)).scores[0], 88);
+  assert.throws(() => createGame({ names: names(7) }), RangeError);
+  assert.throws(() => createGame({ names: names(2), set: 'riesig' }), RangeError);
+});
+
+test('Ältere Spiele ohne Steinsatz bleiben beim Standardsatz', () => {
+  const legacy = { players: [{ name: 'A' }, { name: 'B' }], target: 400, events: [] };
+  const game = drawTile(startRound(legacy, 0));
+  assert.equal(analyze(game).stock, 37);
+  assert.throws(() => playTile(startRound(legacy, 0), 16), RangeError);
 });
 
 test('clampPoints und isValidTileValue begrenzen Eingaben', () => {
@@ -128,6 +147,7 @@ test('Ziehen ist bei leerem Vorrat nicht möglich, Aussetzen nur dann', () => {
   assert.equal(stockFor(3, 0), 35);
   assert.equal(stockFor(4, 0), 28);
   assert.equal(stockFor(5, 0), null, 'bei 5 Spielern ist die Startzahl nicht bekannt');
+  assert.equal(stockFor(6, 0, 'large'), null, 'der große Satz hat noch keine Startzahlen');
   while (analyze(game).stock > 0) {
     game = drawTile(game);
     if (analyze(game).drawsInTurn === 3) game = stuckTurn(game);

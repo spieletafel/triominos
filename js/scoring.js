@@ -11,7 +11,7 @@
  * „Rückgängig“ entfernt einfach das letzte Ereignis.
  *
  * Punkteregeln:
- *   - Gelegter Stein: Augensumme der drei Seiten (0 bis 15, Ziffern 0 bis 5 auf jeder Seite) plus Bonus.
+ *   - Gelegter Stein: Augensumme der drei Seiten plus Bonus (0 bis 15 beim Standardsatz, 0 bis 18 beim großen Satz).
  *   - Jeder gezogene Stein: −5. Wer drei Steine zieht und nicht anlegen kann: zusätzlich −10.
  *   - Letzter Stein gelegt: +25 und die Restpunkte aller anderen Spieler.
  *   - Blockiert: Jeder zieht seine eigenen Restpunkte ab.
@@ -20,23 +20,30 @@
  */
 
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 5;
+export const MAX_PLAYERS = 6;
 export const DEFAULT_TARGET = 400;
 /** Vorgaben für das Auswahlfeld. `null` bedeutet „ohne Ziel“. */
 export const TARGET_OPTIONS = [100, 150, 200, 250, 300, 400, null];
 const MAX_TARGET = 9999;
 const MAX_NAME_LENGTH = 20;
 
-export const TILE_COUNT = 56;
-export const MAX_TILE_VALUE = 15; // drei Seiten mit je 0 bis 5 Augen
+/**
+ * Steinsätze. Ein Stein hat drei Seiten; jede Seite trägt eine Ziffer. Ein Satz enthält
+ * jede Kombination aus drei Ziffern genau einmal. Bei 0 bis 5 sind das 56 Steine (C(8,3)),
+ * bei 0 bis 6 sind es 84 Steine (C(9,3)).
+ * `hands` nennt die Startzahl je Spielerzahl. Fehlt eine Angabe, ist der Vorrat unbekannt.
+ */
+export const TILE_SETS = {
+  standard: { id: 'standard', label: '56 Steine (Ziffern 0 bis 5)', tiles: 56, maxValue: 15, hands: { 2: 9, 3: 7, 4: 7 } },
+  large: { id: 'large', label: '84 Steine (Ziffern 0 bis 6)', tiles: 84, maxValue: 18, hands: {} },
+};
+export const DEFAULT_SET = 'standard';
+
 export const MAX_DRAWS = 3;
 export const DRAW_PENALTY = 5;
 export const STUCK_PENALTY = 10;
 export const OUT_BONUS = 25;
 export const MAX_REMAINING = 999;
-
-/** Steine pro Spieler zu Beginn. Für 5 Spieler ist keine Angabe bekannt. */
-const HAND_SIZE = { 2: 9, 3: 7, 4: 7 };
 
 export const BONUS_OPTIONS = [
   { value: 0, label: 'Kein Bonus' },
@@ -70,9 +77,21 @@ export function clampPoints(value) {
   return Math.min(MAX_REMAINING, Math.max(0, n));
 }
 
+/** Liefert einen Steinsatz; unbekannte Namen sind ein Fehler. */
+export function tileSet(id = DEFAULT_SET) {
+  const set = TILE_SETS[id];
+  if (!set) throw new RangeError('Unbekannter Steinsatz.');
+  return set;
+}
+
+/** Steinsatz eines Spiels. Ältere Spiele ohne Angabe nutzen den Standardsatz. */
+export function gameSet(game) {
+  return tileSet(game.set ?? DEFAULT_SET);
+}
+
 /** Ein Stein zählt als Summe seiner drei Seiten. */
-export function isValidTileValue(value) {
-  return Number.isInteger(value) && value >= 0 && value <= MAX_TILE_VALUE;
+export function isValidTileValue(value, setId = DEFAULT_SET) {
+  return Number.isInteger(value) && value >= 0 && value <= tileSet(setId).maxValue;
 }
 
 /** Restpunkte aus einer Liste einzelner Steine. */
@@ -80,16 +99,17 @@ export function tileSum(tiles) {
   return tiles.reduce((sum, value) => sum + value, 0);
 }
 
-/** Anzahl Steine im Vorrat, oder `null`, wenn die Spielerzahl keine feste Startzahl hat. */
-export function stockFor(playerCount, drawsTotal) {
-  const hand = HAND_SIZE[playerCount];
+/** Anzahl Steine im Vorrat, oder `null`, wenn für Satz und Spielerzahl keine Startzahl bekannt ist. */
+export function stockFor(playerCount, drawsTotal, setId = DEFAULT_SET) {
+  const set = tileSet(setId);
+  const hand = set.hands[playerCount];
   if (hand === undefined) return null;
-  return TILE_COUNT - playerCount * hand - drawsTotal;
+  return set.tiles - playerCount * hand - drawsTotal;
 }
 
 /* ───────────── Spiel anlegen und Aktionen ───────────── */
 
-export function createGame({ names, target = DEFAULT_TARGET } = {}) {
+export function createGame({ names, target = DEFAULT_TARGET, set = DEFAULT_SET } = {}) {
   const list = Array.isArray(names) ? names : [];
   if (list.length < MIN_PLAYERS || list.length > MAX_PLAYERS) {
     throw new RangeError(`Spieleranzahl muss zwischen ${MIN_PLAYERS} und ${MAX_PLAYERS} liegen.`);
@@ -97,7 +117,9 @@ export function createGame({ names, target = DEFAULT_TARGET } = {}) {
   if (!isValidTarget(target)) {
     throw new RangeError('Ungültige Zielpunktzahl.');
   }
+  tileSet(set);
   return {
+    set,
     players: list.map((name, i) => ({ name: cleanName(name, `Spieler ${i + 1}`) })),
     target,
     events: [],
@@ -165,7 +187,7 @@ export function passTurn(game) {
 
 export function playTile(game, value, bonus = 0) {
   requireOpenRound(analyze(game));
-  if (!isValidTileValue(value)) throw new RangeError('Ungültige Augenzahl.');
+  if (!isValidTileValue(value, game.set ?? DEFAULT_SET)) throw new RangeError('Ungültige Augenzahl.');
   if (!BONUS_VALUES.includes(bonus)) throw new RangeError('Ungültiger Bonus.');
   return withEvent(game, { type: 'play', value, bonus });
 }
@@ -299,7 +321,7 @@ export function analyze(game) {
     } else {
       player = nextPlayerOf(last, n);
     }
-    stock = stockFor(n, last.drawsTotal);
+    stock = stockFor(n, last.drawsTotal, game.set ?? DEFAULT_SET);
   }
 
   const reached = game.target !== null && scores.some((value) => value >= game.target);
