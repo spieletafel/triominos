@@ -5,6 +5,8 @@ import {
   cleanName,
   clampPoints,
   createGame,
+  isValidTileValue,
+  tileSum,
   gameWinner,
   leaderIndices,
   rankings,
@@ -147,4 +149,17 @@ test('leaderIndices liefert alle Spieler mit dem Höchststand, nur bei positivem
 
 test('rankings vergibt gleiche Plätze bei Gleichstand', () => {
   assert.deepEqual(rankings([10, 30, 10, 5]), [2, 1, 2, 4]);
+});
+
+test('tileSum addiert die Augen einzelner Steine', () => {
+  assert.equal(tileSum([]), 0);
+  assert.equal(tileSum([0, 5, 18]), 23);
+});
+
+test('isValidTileValue akzeptiert nur ganze Werte von 0 bis 18', () => {
+  assert.equal(isValidTileValue(0), true);
+  assert.equal(isValidTileValue(18), true);
+  assert.equal(isValidTileValue(19), false);
+  assert.equal(isValidTileValue(-1), false);
+  assert.equal(isValidTileValue(2.5), false);
 });

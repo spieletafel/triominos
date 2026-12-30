@@ -1,7 +1,9 @@
 import {
   DEFAULT_TARGET,
   MAX_REMAINING,
+  MAX_TILE_VALUE,
   TARGET_OPTIONS,
+  tileSum,
   addRound,
   cleanName,
   clampPoints,
@@ -319,8 +321,121 @@ function selectWinner(index) {
   updateRoundSummary();
 }
 
+/*
+ * Restpunkte pro Spieler können auf zwei Wegen erfasst werden:
+ *  - als Summe (Zahl eingeben oder mit +1/+5/+10 erhöhen)
+ *  - pro Stein: jeder Stein wird mit seiner Augensumme (0 bis 18) hinzugefügt.
+ *    Die Summe der Steine ersetzt dann den Wert und ist nicht mehr direkt änderbar.
+ */
+let roundTiles = [];
+let tilesOpen = new Set();
+let rowNodes = [];
+
+function setTilesOpen(index, open) {
+  if (open) tilesOpen.add(index);
+  else tilesOpen.delete(index);
+}
+
+function refreshRow(index) {
+  const node = remainingRow(index);
+  if (rowNodes[index]) rowNodes[index].replaceWith(node);
+  rowNodes[index] = node;
+  updateRoundSummary();
+}
+
+function addTile(index, value) {
+  if (roundTiles[index].length === 0 && roundPoints[index] > 0) {
+    toast('Die Summe wurde durch die Steine ersetzt.');
+  }
+  roundTiles[index] = [...roundTiles[index], value];
+  roundPoints[index] = tileSum(roundTiles[index]);
+  refreshRow(index);
+}
+
+function removeTile(index, position) {
+  roundTiles[index] = roundTiles[index].filter((_, i) => i !== position);
+  roundPoints[index] = tileSum(roundTiles[index]);
+  refreshRow(index);
+}
+
+function clearTiles(index) {
+  roundTiles[index] = [];
+  roundPoints[index] = 0;
+  refreshRow(index);
+}
+
+function tileEntry(index) {
+  const name = game.players[index].name;
+  const tiles = roundTiles[index];
+  const open = tilesOpen.has(index);
+  const count = tiles.length;
+
+  const toggle = el('button', {
+    type: 'button',
+    class: 'tile-toggle',
+    'aria-expanded': String(open),
+    'aria-controls': `tiles-${index}`,
+    text: count ? `Steine (${count})` : 'Steine erfassen',
+    onclick: () => {
+      setTilesOpen(index, !open);
+      refreshRow(index);
+    },
+  });
+
+  const panel = open
+    ? el(
+        'div',
+        { class: 'tile-panel', id: `tiles-${index}` },
+        el('p', { class: 'hint', text: 'Augen des Steins antippen (Summe aller drei Seiten):' }),
+        el(
+          'div',
+          { class: 'tile-grid' },
+          ...Array.from({ length: MAX_TILE_VALUE + 1 }, (_, value) =>
+            el('button', {
+              type: 'button',
+              class: 'tile-chip',
+              text: String(value),
+              'aria-label': `Stein mit ${value} Augen hinzufügen`,
+              onclick: () => addTile(index, value),
+            }),
+          ),
+        ),
+        count === 0
+          ? el('p', { class: 'hint', text: 'Noch keine Steine erfasst.' })
+          : el(
+              'ul',
+              { class: 'tile-list', 'aria-label': `Steine von ${name}` },
+              ...tiles.map((value, position) =>
+                el(
+                  'li',
+                  {},
+                  el('button', {
+                    type: 'button',
+                    class: 'tile-remove',
+                    text: `${value} ✕`,
+                    'aria-label': `Stein mit ${value} Augen entfernen`,
+                    onclick: () => removeTile(index, position),
+                  }),
+                ),
+              ),
+            ),
+        count > 0
+          ? el('button', {
+              type: 'button',
+              class: 'btn ghost small',
+              text: 'Alle Steine entfernen',
+              onclick: () => clearTiles(index),
+            })
+          : null,
+      )
+    : null;
+
+  return { toggle, panel, count };
+}
+
 function remainingRow(index) {
   const name = game.players[index].name;
+  const usesTiles = roundTiles[index].length > 0;
   const input = el('input', {
     type: 'number',
     inputmode: 'numeric',
@@ -330,6 +445,7 @@ function remainingRow(index) {
     value: String(roundPoints[index]),
     'aria-label': `Restpunkte von ${name}`,
     class: 'points-input',
+    readonly: usesTiles,
   });
 
   const setValue = (value) => {
@@ -346,32 +462,48 @@ function remainingRow(index) {
   input.addEventListener('focus', () => input.select());
 
   const step = (delta) => () => setValue(roundPoints[index] + delta);
+  const { toggle, panel, count } = tileEntry(index);
 
   return el(
     'div',
     { class: 'remaining-row', style: playerColor(index) },
-    el('div', { class: 'remaining-name' }, el('span', { class: 'dot', 'aria-hidden': 'true' }), el('span', { text: name })),
+    el(
+      'div',
+      { class: 'remaining-head' },
+      el('div', { class: 'remaining-name' }, el('span', { class: 'dot', 'aria-hidden': 'true' }), el('span', { text: name })),
+      toggle,
+    ),
     el(
       'div',
       { class: 'stepper' },
-      el('button', { type: 'button', class: 'step', 'aria-label': `${name}: 1 weniger`, text: `${MINUS}1`, onclick: step(-1) }),
+      el('button', { type: 'button', class: 'step', 'aria-label': `${name}: 1 weniger`, text: `${MINUS}1`, onclick: step(-1), disabled: usesTiles }),
       input,
-      el('button', { type: 'button', class: 'step', 'aria-label': `${name}: 1 mehr`, text: '+1', onclick: step(1) }),
-      el('button', { type: 'button', class: 'step', text: '+5', 'aria-label': `${name}: 5 mehr`, onclick: step(5) }),
-      el('button', { type: 'button', class: 'step', text: '+10', 'aria-label': `${name}: 10 mehr`, onclick: step(10) }),
+      el('button', { type: 'button', class: 'step', 'aria-label': `${name}: 1 mehr`, text: '+1', onclick: step(1), disabled: usesTiles }),
+      el('button', { type: 'button', class: 'step', text: '+5', 'aria-label': `${name}: 5 mehr`, onclick: step(5), disabled: usesTiles }),
+      el('button', { type: 'button', class: 'step', text: '+10', 'aria-label': `${name}: 10 mehr`, onclick: step(10), disabled: usesTiles }),
     ),
+    usesTiles
+      ? el('p', { class: 'hint', text: `Summe aus ${count} ${count === 1 ? 'Stein' : 'Steinen'}` })
+      : null,
+    panel,
   );
 }
 
 function renderRemainingFields() {
   const box = $('#remaining-fields');
   if (roundWinner === null) {
+    rowNodes = [];
     box.replaceChildren(el('p', { class: 'hint', text: 'Tippe oben auf den Gewinner der Runde.' }));
     return;
   }
-  box.replaceChildren(
-    ...game.players.flatMap((_, i) => (i === roundWinner ? [] : [remainingRow(i)])),
-  );
+  rowNodes = [];
+  const rows = game.players.flatMap((_, i) => {
+    if (i === roundWinner) return [];
+    const node = remainingRow(i);
+    rowNodes[i] = node;
+    return [node];
+  });
+  box.replaceChildren(...rows);
 }
 
 function updateRoundSummary() {
@@ -392,6 +524,9 @@ function updateRoundSummary() {
 function openRoundDialog() {
   roundWinner = null;
   roundPoints = game.players.map(() => 0);
+  roundTiles = game.players.map(() => []);
+  tilesOpen = new Set();
+  rowNodes = [];
   renderWinnerChoices();
   renderRemainingFields();
   updateRoundSummary();

@@ -42,6 +42,19 @@ export function clampPoints(value) {
   return Math.min(MAX_REMAINING, Math.max(0, n));
 }
 
+/** Höchster Augenwert eines Steins: drei Seiten mit je 0 bis 6 Augen. */
+export const MAX_TILE_VALUE = 18;
+
+/** Ein Stein zählt als Summe seiner drei Seiten (0 bis 18). */
+export function isValidTileValue(value) {
+  return Number.isInteger(value) && value >= 0 && value <= MAX_TILE_VALUE;
+}
+
+/** Restpunkte aus einer Liste einzelner Steine. */
+export function tileSum(tiles) {
+  return tiles.reduce((sum, value) => sum + value, 0);
+}
+
 /** Erstellt ein neues Spiel. Wirft RangeError bei ungültigen Eingaben. */
 export function createGame({ names, target = DEFAULT_TARGET, deductOwn = false } = {}) {
   const list = Array.isArray(names) ? names : [];

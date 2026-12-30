@@ -745,6 +745,105 @@ dialog[open] {
   padding-top: 18px;
 }
 
+/* ───────────── Steine pro Spieler ───────────── */
+
+.remaining-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tile-toggle {
+  min-height: 44px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tile-toggle[aria-expanded="true"] {
+  border-color: var(--c);
+  color: var(--c);
+}
+
+.tile-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+
+.tile-panel .hint {
+  font-size: 0.9rem;
+}
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tile-chip {
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--bg);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tile-chip:active {
+  background: var(--c);
+  border-color: var(--c);
+  color: #ffffff;
+}
+
+.tile-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile-remove {
+  min-height: 36px;
+  padding: 4px 10px;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--bg);
+  border: 2px solid var(--c);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.points-input:read-only {
+  opacity: 0.85;
+}
+
+.step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* ───────────── Hinweis ───────────── */
 
 .toast {
