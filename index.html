@@ -102,55 +102,6 @@
     </section>
   </main>
 
-  <!-- ───────── Zug ───────── -->
-  <dialog id="turn-dialog" class="sheet" aria-labelledby="turn-title">
-    <div class="sheet-form">
-      <div class="sheet-head">
-        <h2 id="turn-title">Zug</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
-      </div>
-      <div id="turn-body" class="sheet-body"></div>
-    </div>
-  </dialog>
-
-  <!-- ───────── Rundenende ───────── -->
-  <dialog id="end-dialog" class="sheet" aria-labelledby="end-title">
-    <form id="end-form" class="sheet-form" method="dialog">
-      <div class="sheet-head">
-        <h2 id="end-title">Runde beenden</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
-      </div>
-      <div class="sheet-body">
-        <fieldset class="field">
-          <legend>Wie endet die Runde?</legend>
-          <div id="end-outcome" class="winner-grid"></div>
-        </fieldset>
-        <fieldset class="field">
-          <legend>Restpunkte auf den Steinen <span class="muted">(Augen je Stein)</span></legend>
-          <div id="end-rows" class="remaining"></div>
-        </fieldset>
-        <p id="end-summary" class="summary" aria-live="polite"></p>
-      </div>
-      <div class="sheet-foot">
-        <button type="button" class="btn ghost" data-close>Abbrechen</button>
-        <button type="button" id="end-save" class="btn primary" disabled>Runde speichern</button>
-      </div>
-    </form>
-  </dialog>
-
-  <!-- ───────── Startspieler ───────── -->
-  <dialog id="start-dialog" class="sheet confirm" aria-labelledby="start-title">
-    <div class="sheet-form">
-      <div class="sheet-head">
-        <h2 id="start-title">Wer beginnt?</h2>
-        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
-      </div>
-      <div class="sheet-body">
-        <div id="start-choices" class="winner-grid"></div>
-      </div>
-    </div>
-  </dialog>
-
   <!-- ───────── Bestätigung ───────── -->
   <dialog id="confirm-dialog" class="sheet confirm" aria-labelledby="confirm-title">
     <form method="dialog" class="confirm-form">
