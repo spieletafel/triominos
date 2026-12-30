@@ -6,7 +6,7 @@ Eine responsive Web-App (PWA) zum Zählen der Punkte beim Triominos nach der Spi
 
 - **2 bis 5 Spieler** im Uhrzeigersinn, optional mit Namen (max. 20 Zeichen)
 - **Startspieler** wird pro Runde ausgewählt
-- **Zug erfassen**: Augensumme des gelegten Steins (0 bis 18) und Bonus (Brücke, Sechseck, doppeltes und dreifaches Sechseck). Außerdem Ziehen und Aussetzen
+- **Zug erfassen**: Augensumme des gelegten Steins (0 bis 15) und Bonus (Brücke, Sechseck, doppeltes und dreifaches Sechseck). Außerdem Ziehen und Aussetzen
 - **Steine ziehen** mit automatischer Strafe, der Vorrat wird mitgezählt (bei 2 bis 4 Spielern)
 - **Rundenende**: „Ausgelegt“ mit Bonus und Restpunkten der anderen, oder „Blockade“, bei der jeder seine Restpunkte abzieht. Restpunkte lassen sich pro Stein erfassen
 - **Ziel 400 Punkte** (wählbar, auch ohne Ziel). Wer das Ziel erreicht, dessen Runde ist die letzte. Danach gewinnt der höchste Stand
@@ -18,7 +18,7 @@ Eine responsive Web-App (PWA) zum Zählen der Punkte beim Triominos nach der Spi
 
 | Ereignis | Punkte |
 | --- | --- |
-| Gelegter Stein | Augensumme der drei Seiten (0 bis 18) |
+| Gelegter Stein | Augensumme der drei Seiten (0 bis 15, Ziffern 0 bis 5) |
 | Bonus Brücke / Sechseck / doppeltes / dreifaches Sechseck | +40 / +50 / +60 / +70 |
 | Jeder gezogene Stein | −5 |
 | Drei Steine gezogen und nicht angelegt | zusätzlich −10 (insgesamt −25) |

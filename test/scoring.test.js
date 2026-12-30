@@ -51,10 +51,11 @@ test('clampPoints und isValidTileValue begrenzen Eingaben', () => {
   assert.equal(clampPoints(-5), 0);
   assert.equal(clampPoints(5000), 999);
   assert.equal(clampPoints('abc'), 0);
-  assert.equal(isValidTileValue(18), true);
-  assert.equal(isValidTileValue(19), false);
+  assert.equal(isValidTileValue(15), true);
+  assert.equal(isValidTileValue(16), false);
+  assert.equal(isValidTileValue(18), false);
   assert.equal(isValidTileValue(2.5), false);
-  assert.equal(tileSum([0, 5, 18]), 23);
+  assert.equal(tileSum([0, 5, 15]), 20);
 });
 
 test('Gelegter Stein zählt seine Augensumme, Bonus kommt dazu', () => {
@@ -161,7 +162,7 @@ test('Ohne offene Runde ist kein Zug möglich, und eine offene Runde blockiert d
 
 test('Ein Spieler über dem Ziel: die laufende Runde ist die letzte', () => {
   let game = startRound(newGame(2, { target: 50 }), 0);
-  game = playTile(game, 18, 70); // 88 Punkte
+  game = playTile(game, 15, 70); // 85 Punkte
   let state = analyze(game);
   assert.equal(state.lastRoundPending, true);
   assert.equal(state.finished, false, 'Spiel läuft, bis die Runde beendet ist');
@@ -174,18 +175,18 @@ test('Ein Spieler über dem Ziel: die laufende Runde ist die letzte', () => {
 
 test('Gleichstand an der Spitze: Das Spiel geht nach der Runde weiter', () => {
   let game = startRound(newGame(2, { target: 50 }), 0);
-  game = playTile(game, 18, 40); // Spieler 1: 58 Punkte
-  game = playTile(game, 18, 40); // Spieler 2: 58 Punkte
+  game = playTile(game, 15, 40); // Spieler 1: 55 Punkte
+  game = playTile(game, 15, 40); // Spieler 2: 55 Punkte
   game = endRound(game, { winner: null, remaining: [0, 0] });
   const state = analyze(game);
-  assert.deepEqual(state.scores, [58, 58]);
+  assert.deepEqual(state.scores, [55, 55]);
   assert.equal(state.finished, false);
   assert.equal(state.lastRoundPending, true);
 });
 
 test('Ohne Ziel endet das Spiel nie automatisch', () => {
   let game = startRound(newGame(2, { target: null }), 0);
-  game = playTile(game, 18, 70);
+  game = playTile(game, 15, 70);
   game = endRound(game, { winner: 0, remaining: [0, 0] });
   assert.equal(analyze(game).finished, false);
   assert.equal(analyze(withTarget(game, 50)).finished, true);

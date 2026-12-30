@@ -11,7 +11,7 @@
  * „Rückgängig“ entfernt einfach das letzte Ereignis.
  *
  * Punkteregeln:
- *   - Gelegter Stein: Augensumme der drei Seiten (0 bis 18) plus Bonus.
+ *   - Gelegter Stein: Augensumme der drei Seiten (0 bis 15, Ziffern 0 bis 5 auf jeder Seite) plus Bonus.
  *   - Jeder gezogene Stein: −5. Wer drei Steine zieht und nicht anlegen kann: zusätzlich −10.
  *   - Letzter Stein gelegt: +25 und die Restpunkte aller anderen Spieler.
  *   - Blockiert: Jeder zieht seine eigenen Restpunkte ab.
@@ -28,7 +28,7 @@ const MAX_TARGET = 9999;
 const MAX_NAME_LENGTH = 20;
 
 export const TILE_COUNT = 56;
-export const MAX_TILE_VALUE = 18;
+export const MAX_TILE_VALUE = 15; // drei Seiten mit je 0 bis 5 Augen
 export const MAX_DRAWS = 3;
 export const DRAW_PENALTY = 5;
 export const STUCK_PENALTY = 10;
