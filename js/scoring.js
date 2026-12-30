@@ -342,75 +342,88 @@ export function rankings(totals) {
 const bonusLabel = (value) => BONUS_OPTIONS.find((bonus) => bonus.value === value)?.label ?? 'Bonus';
 
 /**
- * Erklärt jedes Ereignis mit Rechenweg und Stand nach dem Schritt.
- * Liefert eine Liste in chronologischer Reihenfolge.
+ * Erklärt das Spiel Schritt für Schritt. Pro Zug gibt es genau eine Zeile:
+ * Ziehen und Bonus werden in derselben Zeile mit verrechnet.
+ * Runden-Start und Rundenende stehen als eigene Zeilen.
  */
 export function calculationSteps(game) {
   const n = game.players.length;
   const name = (index) => game.players[index].name;
   const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '0');
+  const stateAt = (count) => analyze({ ...game, events: game.events.slice(0, count) });
   const steps = [];
+  const events = game.events;
+  let i = 0;
 
-  for (let i = 0; i < game.events.length; i++) {
-    const event = game.events[i];
-    const before = analyze({ ...game, events: game.events.slice(0, i) });
-    const after = analyze({ ...game, events: game.events.slice(0, i + 1) });
-    const deltas = after.scores.map((value, j) => value - before.scores[j]);
-    const base = { deltas, totals: after.scores };
-    const actor = before.player;
+  while (i < events.length) {
+    const event = events[i];
+    const before = stateAt(i);
 
-    switch (event.type) {
-      case 'round':
-        steps.push({ ...base, title: `Runde ${after.roundCount} beginnt`, formula: `Startspieler: ${name(event.starter)}` });
-        break;
-      case 'draw':
-        steps.push({
-          ...base,
-          title: `${name(actor)} zieht einen Stein`,
-          formula: `${signed(-DRAW_PENALTY)} Strafe (${after.drawsInTurn} von ${MAX_DRAWS} gezogen)`,
-        });
-        break;
-      case 'pass':
-        steps.push({ ...base, title: `${name(actor)} setzt aus (Vorrat leer)`, formula: 'keine Punkte' });
-        break;
-      case 'stuck': {
-        const draws = before.drawsInTurn;
-        steps.push({
-          ...base,
-          title: `${name(actor)} kann nicht legen`,
-          formula: `${draws} Ziehungen (${signed(-DRAW_PENALTY * draws)}) und Strafe ${signed(-STUCK_PENALTY)} = ${signed(deltas[actor])}`,
-        });
-        break;
-      }
-      case 'play': {
-        // Die Strafen für Ziehungen stehen in eigenen Schritten davor.
-        const parts = [`${event.value}`];
-        if (event.bonus) parts.push(`+ ${event.bonus} (${bonusLabel(event.bonus)})`);
-        steps.push({
-          ...base,
-          title: `${name(actor)} legt ${event.value}${event.bonus ? ` mit ${bonusLabel(event.bonus)}` : ''}`,
-          formula: `${parts.join(' ')} = ${signed(deltas[actor])}`,
-        });
-        break;
-      }
-      case 'end': {
-        if (event.winner === null) {
-          const parts = game.players.map((p, j) => `${p.name} ${signed(-event.remaining[j])}`);
-          steps.push({ ...base, title: 'Blockade: niemand kann mehr legen', formula: parts.join(' · ') });
-        } else {
-          let rest = 0;
-          for (let j = 0; j < n; j++) if (j !== event.winner) rest += event.remaining[j];
-          steps.push({
-            ...base,
-            title: `${name(event.winner)} hat ausgelegt`,
-            formula: `${OUT_BONUS} Bonus + ${rest} Restpunkte der anderen = ${signed(deltas[event.winner])}`,
-          });
-        }
-        break;
-      }
-      default:
-        break;
+    if (event.type === 'round') {
+      const after = stateAt(i + 1);
+      steps.push({
+        title: `Runde ${after.roundCount} beginnt`,
+        formula: `Startspieler: ${name(event.starter)}`,
+        deltas: after.scores.map((value, j) => value - before.scores[j]),
+        totals: after.scores,
+      });
+      i += 1;
+      continue;
     }
+
+    if (event.type === 'end') {
+      const after = stateAt(i + 1);
+      const deltas = after.scores.map((value, j) => value - before.scores[j]);
+      let formula;
+      let title;
+      if (event.winner === null) {
+        title = 'Blockade: niemand kann mehr legen';
+        formula = game.players.map((p, j) => `${p.name} ${signed(-event.remaining[j])}`).join(' · ');
+      } else {
+        let rest = 0;
+        for (let j = 0; j < n; j++) if (j !== event.winner) rest += event.remaining[j];
+        title = `${name(event.winner)} hat ausgelegt`;
+        formula = `${OUT_BONUS} Bonus + ${rest} Restpunkte der anderen = ${signed(deltas[event.winner])}`;
+      }
+      steps.push({ title, formula, deltas, totals: after.scores });
+      i += 1;
+      continue;
+    }
+
+    // Ein Zug: null oder mehr Ziehungen, danach Legen, Aussetzen oder „nicht legbar“.
+    const actor = before.player;
+    let j = i;
+    let draws = 0;
+    while (j < events.length && events[j].type === 'draw') {
+      draws += 1;
+      j += 1;
+    }
+    const outcome = j < events.length && ['play', 'pass', 'stuck'].includes(events[j].type) ? events[j] : null;
+    if (outcome) j += 1;
+    const after = stateAt(j);
+    const deltas = after.scores.map((value, k) => value - before.scores[k]);
+    const running = j === events.length && !outcome;
+
+    const parts = [];
+    let title;
+    if (outcome?.type === 'play') {
+      parts.push(`${outcome.value}`);
+      if (outcome.bonus) parts.push(`+ ${outcome.bonus} (${bonusLabel(outcome.bonus)})`);
+      title = `${name(actor)} legt ${outcome.value}${outcome.bonus ? ` mit ${bonusLabel(outcome.bonus)}` : ''}`;
+    } else if (outcome?.type === 'stuck') {
+      title = `${name(actor)} kann nicht legen`;
+    } else if (outcome?.type === 'pass') {
+      title = `${name(actor)} setzt aus`;
+    } else {
+      title = `${name(actor)} zieht${running ? ' (Zug läuft)' : ''}`;
+    }
+    if (draws) parts.push(`${signed(-DRAW_PENALTY * draws)} (${draws}× gezogen)`);
+    if (outcome?.type === 'stuck') parts.push(`${signed(-STUCK_PENALTY)} (nicht legbar)`);
+    if (outcome?.type === 'pass') parts.push('keine Punkte');
+    const formula = `${parts.join(' ')} = ${signed(deltas[actor])}`;
+
+    steps.push({ title, formula, deltas, totals: after.scores });
+    i = j;
   }
   return steps;
 }

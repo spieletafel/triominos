@@ -206,18 +206,35 @@ test('leaderIndices und rankings', () => {
   assert.deepEqual(rankings([10, 30, 10, 5]), [2, 1, 2, 4]);
 });
 
-test('Rechenschritte erklären jeden Zug mit Rechenweg und Stand', () => {
+test('Rechenschritte: pro Zug eine Zeile, Ziehen und Bonus in derselben Zeile', () => {
   let game = startRound(newGame(2), 0);
   game = drawTile(game);
   game = playTile(game, 12, 40);
   game = endRound(game, { winner: 1, remaining: [3, 0] });
   const steps = calculationSteps(game);
-  assert.equal(steps.length, game.events.length);
-  assert.match(steps[1].title, /zieht einen Stein/);
-  assert.equal(steps[2].title, 'P1 legt 12 mit Brücke');
-  assert.equal(steps[2].formula, '12 + 40 (Brücke) = +52');
-  assert.deepEqual(steps[2].totals, [47, 0]);
-  assert.deepEqual(steps[3].deltas, [0, 25 + 3]); // Spieler 2 hat ausgelegt, Spieler 1 hat noch 3 Punkte auf dem Stein
-  assert.deepEqual(steps[3].totals, [47, 28]);
+  assert.equal(steps.length, 3, 'Rundenstart, ein Zug, Rundenende');
+  assert.equal(steps[1].title, 'P1 legt 12 mit Brücke');
+  assert.equal(steps[1].formula, '12 + 40 (Brücke) −5 (1× gezogen) = +47');
+  assert.deepEqual(steps[1].totals, [47, 0]);
+  assert.deepEqual(steps[2].deltas, [0, 25 + 3]);
+  assert.deepEqual(steps[2].totals, [47, 28]);
 });
 
+test('Rechenschritte: drei Ziehungen und „nicht legbar“ sind eine Zeile', () => {
+  let game = startRound(newGame(2), 0);
+  for (let i = 0; i < 3; i++) game = drawTile(game);
+  game = stuckTurn(game);
+  const steps = calculationSteps(game);
+  assert.equal(steps.length, 2);
+  assert.equal(steps[1].title, 'P1 kann nicht legen');
+  assert.equal(steps[1].formula, '−15 (3× gezogen) −10 (nicht legbar) = −25');
+  assert.deepEqual(steps[1].totals, [-25, 0]);
+});
+
+test('Rechenschritte: ein laufender Zug zeigt die bisherigen Ziehungen', () => {
+  let game = startRound(newGame(2), 0);
+  game = drawTile(game);
+  const steps = calculationSteps(game);
+  assert.equal(steps[1].title, 'P1 zieht (Zug läuft)');
+  assert.equal(steps[1].formula, '−5 (1× gezogen) = −5');
+});
