@@ -791,8 +791,8 @@ dialog[open] {
 
 .tile-grid {
   display: grid;
-  /* So viele Spalten wie passen, jede mindestens 52 px breit */
-  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  /* So viele Spalten wie passen, jede mindestens 64 px breit */
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
   gap: 8px;
 }
 
@@ -803,7 +803,7 @@ dialog[open] {
   min-height: 0;
   padding: 0;
   font: inherit;
-  font-size: 1.2rem;
+  font-size: 1.5rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
