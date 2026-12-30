@@ -12,8 +12,10 @@ import {
   passTurn,
   playTile,
   rankings,
+  calculationSteps,
   startRound,
   stockFor,
+  stuckTurn,
   tileSum,
   turnPoints,
   undoLast,
@@ -81,19 +83,40 @@ test('Jeder gezogene Stein kostet 5 Punkte, der Spieler bleibt am Zug', () => {
   assert.deepEqual(analyze(game).scores, [2, 0]); // 7 − 5
 });
 
-test('Drei Ziehungen ohne Anlegen kosten 25 Punkte und beenden den Zug', () => {
+test('Drei Ziehungen ohne Anlegen: Strafe 25, erst mit „nicht legbar“ endet der Zug', () => {
   let game = startRound(newGame(2), 0);
   for (let i = 0; i < 3; i++) game = drawTile(game);
+  assert.equal(analyze(game).player, 0, 'nach dem dritten Ziehen ist derselbe Spieler am Zug');
+  assert.equal(analyze(game).drawsInTurn, 3);
+  game = stuckTurn(game);
   const state = analyze(game);
   assert.deepEqual(state.scores, [-25, 0]);
   assert.equal(state.player, 1, 'nächster Spieler ist am Zug');
   assert.equal(state.turn, null);
 });
 
-test('turnPoints: Stein nach drei Ziehungen zählt mit Strafe, Aussetzen ohne Abzug', () => {
-  assert.equal(turnPoints({ draws: 3, played: { value: 10, bonus: 0 }, pass: false, closed: true }), -5);
-  assert.equal(turnPoints({ draws: 3, played: null, pass: false, closed: true }), -25);
-  assert.equal(turnPoints({ draws: 0, played: null, pass: true, closed: true }), 0);
+test('Der dritte gezogene Stein darf noch gelegt werden', () => {
+  let game = startRound(newGame(2), 0);
+  for (let i = 0; i < 3; i++) game = drawTile(game);
+  game = playTile(game, 10);
+  assert.deepEqual(analyze(game).scores, [10 - 15, 0]); // 3 × −5, dann gelegt
+  assert.equal(analyze(game).player, 1);
+});
+
+test('Nach drei Ziehungen ist kein weiteres Ziehen möglich, und „nicht legbar“ braucht drei Ziehungen', () => {
+  let game = startRound(newGame(2), 0);
+  assert.throws(() => stuckTurn(game), RangeError);
+  game = drawTile(game);
+  assert.throws(() => stuckTurn(game), RangeError);
+  game = drawTile(game);
+  game = drawTile(game);
+  assert.throws(() => drawTile(game), RangeError);
+});
+
+test('turnPoints: Stein nach drei Ziehungen zählt mit Strafe, „nicht legbar“ mit Zusatzstrafe', () => {
+  assert.equal(turnPoints({ draws: 3, played: { value: 10, bonus: 0 }, pass: false, stuck: false, closed: true }), -5);
+  assert.equal(turnPoints({ draws: 3, played: null, pass: false, stuck: true, closed: true }), -25);
+  assert.equal(turnPoints({ draws: 0, played: null, pass: true, stuck: false, closed: true }), 0);
 });
 
 test('Ziehen ist bei leerem Vorrat nicht möglich, Aussetzen nur dann', () => {
@@ -104,7 +127,10 @@ test('Ziehen ist bei leerem Vorrat nicht möglich, Aussetzen nur dann', () => {
   assert.equal(stockFor(3, 0), 35);
   assert.equal(stockFor(4, 0), 28);
   assert.equal(stockFor(5, 0), null, 'bei 5 Spielern ist die Startzahl nicht bekannt');
-  while (analyze(game).stock > 0) game = drawTile(game);
+  while (analyze(game).stock > 0) {
+    game = drawTile(game);
+    if (analyze(game).drawsInTurn === 3) game = stuckTurn(game);
+  }
   assert.throws(() => drawTile(game), RangeError);
   game = passTurn(game);
   assert.equal(analyze(game).player, 1);
@@ -179,3 +205,19 @@ test('leaderIndices und rankings', () => {
   assert.deepEqual(leaderIndices([0, 0]), []);
   assert.deepEqual(rankings([10, 30, 10, 5]), [2, 1, 2, 4]);
 });
+
+test('Rechenschritte erklären jeden Zug mit Rechenweg und Stand', () => {
+  let game = startRound(newGame(2), 0);
+  game = drawTile(game);
+  game = playTile(game, 12, 40);
+  game = endRound(game, { winner: 1, remaining: [3, 0] });
+  const steps = calculationSteps(game);
+  assert.equal(steps.length, game.events.length);
+  assert.match(steps[1].title, /zieht einen Stein/);
+  assert.equal(steps[2].title, 'P1 legt 12 mit Brücke');
+  assert.equal(steps[2].formula, '12 + 40 (Brücke) = +52');
+  assert.deepEqual(steps[2].totals, [47, 0]);
+  assert.deepEqual(steps[3].deltas, [0, 25 + 3]); // Spieler 2 hat ausgelegt, Spieler 1 hat noch 3 Punkte auf dem Stein
+  assert.deepEqual(steps[3].totals, [47, 28]);
+});
+

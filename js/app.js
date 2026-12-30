@@ -11,6 +11,7 @@ import {
   STUCK_PENALTY,
   TARGET_OPTIONS,
   analyze,
+  calculationSteps,
   cleanName,
   clampPoints,
   createGame,
@@ -21,6 +22,7 @@ import {
   playTile,
   rankings,
   startRound,
+  stuckTurn,
   tileSum,
   undoLast,
   withTarget,
@@ -230,7 +232,34 @@ function render() {
   renderScoreboard(s);
   renderRoundPanel(s);
   renderHistory(s);
+  renderSteps();
   $('#undo-btn').disabled = game.events.length === 0;
+}
+
+/** Rechenschritte, neueste zuerst. Auf breiten Bildschirmen steht die Liste neben dem Spielstand. */
+function renderSteps() {
+  const steps = calculationSteps(game).reverse();
+  $('#steps-list').replaceChildren(
+    ...(steps.length
+      ? steps.map((step) =>
+          el(
+            'li',
+            {},
+            el(
+              'div',
+              { class: 'step-head' },
+              el('p', { class: 'step-title', text: step.title }),
+              el('span', { class: 'step-delta', text: signed(step.deltas.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0)) }),
+            ),
+            el('p', { class: 'step-formula', text: step.formula }),
+            el('p', {
+              class: 'step-totals',
+              text: 'Stand: ' + game.players.map((p, i) => `${p.name} ${signed(step.totals[i])}`).join(' · '),
+            }),
+          ),
+        )
+      : [el('li', { class: 'empty', text: 'Noch keine Rechenschritte.' })]),
+  );
 }
 
 function renderMeta(s) {
@@ -432,7 +461,8 @@ function renderTurnDialog() {
 
   const values = Array.from({ length: MAX_TILE_VALUE + 1 }, (_, v) => v);
   const stockText = s.stock === null ? 'Vorrat unbekannt (5 Spieler)' : `Vorrat ${s.stock}`;
-  const canDraw = s.stock === null || s.stock > 0;
+  const canDraw = (s.stock === null || s.stock > 0) && s.drawsInTurn < MAX_DRAWS;
+  const canStuck = s.drawsInTurn >= MAX_DRAWS;
   const canPass = s.stock === null || s.stock === 0;
   const playLabel =
     turnChoice.value === null
@@ -519,6 +549,14 @@ function renderTurnDialog() {
       disabled: !canDraw,
       onclick: drawChosen,
     }),
+    canStuck
+      ? el('button', {
+          type: 'button',
+          class: 'btn danger block',
+          text: `Nicht legbar: Zug beenden (${MINUS}${STUCK_PENALTY} zusätzlich)`,
+          onclick: stuckChosen,
+        })
+      : null,
     canPass
       ? el('button', {
           type: 'button',
@@ -539,7 +577,7 @@ function renderTurnDialog() {
     el(
       'p',
       { class: 'rule-note' },
-      `Jeder gezogene Stein kostet ${DRAW_PENALTY} Punkte. Wer ${MAX_DRAWS} Steine zieht und nicht anlegen kann, zahlt zusätzlich ${STUCK_PENALTY} Punkte. Danach ist der nächste Spieler am Zug.`,
+      `Jeder gezogene Stein kostet ${DRAW_PENALTY} Punkte. Nach dem dritten Stein darf er noch gelegt werden. Kann man auch den nicht anlegen, kostet der Zug zusätzlich ${STUCK_PENALTY} Punkte.`,
     ),
     ),
   );
@@ -571,15 +609,17 @@ function playChosen() {
 }
 
 function drawChosen() {
-  const before = analyze(game).player;
   if (!run((g) => drawTile(g))) return;
-  const s = analyze(game);
-  if (s.player !== before) {
-    const next = game.players[s.player].name;
-    continueWithNextPlayer(`Nicht legbar: ${MINUS}${STUCK_TOTAL} Punkte. Als Nächstes: ${next}.`);
-  } else {
-    renderTurnDialog();
-  }
+  renderTurnDialog();
+}
+
+function stuckChosen() {
+  const player = analyze(game).player;
+  if (!run((g) => stuckTurn(g))) return;
+  const next = game.players[analyze(game).player].name;
+  continueWithNextPlayer(
+    `${game.players[player].name}: nicht legbar, ${MINUS}${STUCK_TOTAL} Punkte. Als Nächstes: ${next}.`,
+  );
 }
 
 function passChosen() {
@@ -869,6 +909,8 @@ function describeLastEvent(event) {
       return 'Der gezogene Stein';
     case 'pass':
       return 'Das Aussetzen';
+    case 'stuck':
+      return 'Der nicht legbare Zug';
     case 'play':
       return `Der Stein mit ${event.value + event.bonus} Punkten`;
     case 'end':

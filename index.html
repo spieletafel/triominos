@@ -64,6 +64,7 @@
 
     <!-- ───────── Spielstand ───────── -->
     <section id="screen-game" class="screen" aria-labelledby="game-title" hidden>
+      <div class="game-main">
       <header class="topbar">
         <div>
           <p id="game-meta" class="eyebrow"></p>
@@ -91,6 +92,13 @@
         <summary>Rundenverlauf (<span id="round-count">0</span>)</summary>
         <ol id="history-list"></ol>
       </details>
+      </div>
+
+      <aside id="steps" class="steps" aria-labelledby="steps-title">
+        <h2 id="steps-title">Rechenschritte</h2>
+        <p class="hint">Neueste zuerst. Unter jedem Schritt steht der Stand.</p>
+        <ol id="steps-list"></ol>
+      </aside>
     </section>
   </main>
 

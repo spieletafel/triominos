@@ -1018,3 +1018,102 @@ dialog[open] {
 .player-card.is-turn .score {
   color: var(--c);
 }
+
+/* ───────────── Rechenschritte ───────────── */
+
+.steps {
+  margin-top: 24px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.steps h2 {
+  font-size: 1.15rem;
+}
+
+.steps .hint {
+  margin: 4px 0 12px;
+  font-size: 0.9rem;
+}
+
+.steps ol {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+
+.step-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.step-title {
+  font-weight: 700;
+}
+
+.step-delta {
+  flex: none;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-formula {
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-totals {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.btn.danger.block {
+  width: 100%;
+}
+
+/* Große Bildschirme: Spielstand links, Rechenschritte rechts, beide im Blick. */
+@media (min-width: 1100px) {
+  #screen-game {
+    max-width: 1280px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 28px;
+    align-items: start;
+  }
+
+  #screen-game > .game-main {
+    min-width: 0;
+  }
+
+  #screen-game > .steps {
+    position: sticky;
+    top: 20px;
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+    margin-top: 36px;
+  }
+}
+
+/* Große Bildschirme: Dialoge liegen links, die Rechenschritte bleiben sichtbar. */
+@media (min-width: 1100px) {
+  #turn-dialog,
+  #end-dialog,
+  #start-dialog {
+    margin: 40px 500px auto auto;
+    width: min(560px, calc(100vw - 560px));
+    max-height: calc(100dvh - 80px);
+  }
+}

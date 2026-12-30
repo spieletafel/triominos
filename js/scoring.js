@@ -138,7 +138,20 @@ export function drawTile(game) {
   if (state.stock !== null && state.stock <= 0) {
     throw new RangeError('Der Vorrat ist leer.');
   }
+  if (state.drawsInTurn >= MAX_DRAWS) {
+    throw new RangeError('Mehr als drei Steine darf man in einem Zug nicht ziehen. Lege den Stein oder erkläre den Zug für nicht legbar.');
+  }
   return withEvent(game, { type: 'draw' });
+}
+
+/** Der Spieler kann auch nach dem dritten Ziehen nicht legen: Zug endet mit Strafe. */
+export function stuckTurn(game) {
+  const state = analyze(game);
+  requireOpenRound(state);
+  if (!state.turn || state.drawsInTurn < MAX_DRAWS) {
+    throw new RangeError('Erst drei Steine ziehen, dann kann der Zug als nicht legbar gelten.');
+  }
+  return withEvent(game, { type: 'stuck' });
 }
 
 export function passTurn(game) {
@@ -186,9 +199,7 @@ export function undoLast(game) {
 export function turnPoints(turn) {
   let points = turn.played ? turn.played.value + turn.played.bonus : 0;
   points -= DRAW_PENALTY * turn.draws;
-  if (turn.closed && !turn.played && !turn.pass && turn.draws >= MAX_DRAWS) {
-    points -= STUCK_PENALTY;
-  }
+  if (turn.stuck) points -= STUCK_PENALTY;
   return points;
 }
 
@@ -203,7 +214,7 @@ function nextPlayerOf(round, n) {
 function turnFor(round, n) {
   const last = round.turns[round.turns.length - 1];
   if (last && !last.closed) return last;
-  const turn = { player: nextPlayerOf(round, n), draws: 0, played: null, pass: false, closed: false };
+  const turn = { player: nextPlayerOf(round, n), draws: 0, played: null, pass: false, stuck: false, closed: false };
   round.turns.push(turn);
   return turn;
 }
@@ -233,7 +244,9 @@ export function analyze(game) {
     if (event.type === 'draw') {
       turn.draws += 1;
       round.drawsTotal += 1;
-      if (turn.draws >= MAX_DRAWS && !turn.played) turn.closed = true;
+    } else if (event.type === 'stuck') {
+      turn.stuck = true;
+      turn.closed = true;
     } else if (event.type === 'pass') {
       turn.pass = true;
       turn.closed = true;
@@ -323,3 +336,82 @@ export function leaderIndices(totals) {
 export function rankings(totals) {
   return totals.map((value) => 1 + totals.filter((other) => other > value).length);
 }
+
+/* ───────────── Rechenschritte ───────────── */
+
+const bonusLabel = (value) => BONUS_OPTIONS.find((bonus) => bonus.value === value)?.label ?? 'Bonus';
+
+/**
+ * Erklärt jedes Ereignis mit Rechenweg und Stand nach dem Schritt.
+ * Liefert eine Liste in chronologischer Reihenfolge.
+ */
+export function calculationSteps(game) {
+  const n = game.players.length;
+  const name = (index) => game.players[index].name;
+  const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '0');
+  const steps = [];
+
+  for (let i = 0; i < game.events.length; i++) {
+    const event = game.events[i];
+    const before = analyze({ ...game, events: game.events.slice(0, i) });
+    const after = analyze({ ...game, events: game.events.slice(0, i + 1) });
+    const deltas = after.scores.map((value, j) => value - before.scores[j]);
+    const base = { deltas, totals: after.scores };
+    const actor = before.player;
+
+    switch (event.type) {
+      case 'round':
+        steps.push({ ...base, title: `Runde ${after.roundCount} beginnt`, formula: `Startspieler: ${name(event.starter)}` });
+        break;
+      case 'draw':
+        steps.push({
+          ...base,
+          title: `${name(actor)} zieht einen Stein`,
+          formula: `${signed(-DRAW_PENALTY)} Strafe (${after.drawsInTurn} von ${MAX_DRAWS} gezogen)`,
+        });
+        break;
+      case 'pass':
+        steps.push({ ...base, title: `${name(actor)} setzt aus (Vorrat leer)`, formula: 'keine Punkte' });
+        break;
+      case 'stuck': {
+        const draws = before.drawsInTurn;
+        steps.push({
+          ...base,
+          title: `${name(actor)} kann nicht legen`,
+          formula: `${draws} Ziehungen (${signed(-DRAW_PENALTY * draws)}) und Strafe ${signed(-STUCK_PENALTY)} = ${signed(deltas[actor])}`,
+        });
+        break;
+      }
+      case 'play': {
+        // Die Strafen für Ziehungen stehen in eigenen Schritten davor.
+        const parts = [`${event.value}`];
+        if (event.bonus) parts.push(`+ ${event.bonus} (${bonusLabel(event.bonus)})`);
+        steps.push({
+          ...base,
+          title: `${name(actor)} legt ${event.value}${event.bonus ? ` mit ${bonusLabel(event.bonus)}` : ''}`,
+          formula: `${parts.join(' ')} = ${signed(deltas[actor])}`,
+        });
+        break;
+      }
+      case 'end': {
+        if (event.winner === null) {
+          const parts = game.players.map((p, j) => `${p.name} ${signed(-event.remaining[j])}`);
+          steps.push({ ...base, title: 'Blockade: niemand kann mehr legen', formula: parts.join(' · ') });
+        } else {
+          let rest = 0;
+          for (let j = 0; j < n; j++) if (j !== event.winner) rest += event.remaining[j];
+          steps.push({
+            ...base,
+            title: `${name(event.winner)} hat ausgelegt`,
+            formula: `${OUT_BONUS} Bonus + ${rest} Restpunkte der anderen = ${signed(deltas[event.winner])}`,
+          });
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return steps;
+}
+
