@@ -36,8 +36,8 @@ test('createGame vergibt Standardnamen für leere Namen', () => {
   );
 });
 
-test('createGame verwendet 200 als Standardziel und lehnt unbekannte Ziele ab', () => {
-  assert.equal(createGame({ names: names(2) }).target, 200);
+test('createGame verwendet 400 als Standardziel und lehnt unbekannte Ziele ab', () => {
+  assert.equal(createGame({ names: names(2) }).target, 400);
   assert.equal(createGame({ names: names(2), target: null }).target, null);
   assert.equal(createGame({ names: names(2), target: 50 }).target, 50);
   assert.throws(() => createGame({ names: names(2), target: 0 }), RangeError);

@@ -5,7 +5,7 @@ Eine kleine, responsive Web-App (PWA) zum Zählen der Punkte beim Triominos. Fü
 ## Funktionen
 
 - **2 bis 5 Spieler**, optional mit eigenen Namen (max. 20 Zeichen)
-- **Zielpunktzahl** wählbar: 100, 150, 200, 250, 300 oder ohne Ziel
+- **Zielpunktzahl** wählbar: 100, 150, 200, 250, 300, 400 oder ohne Ziel
 - **Runde eintragen** in drei Schritten: Gewinner antippen, Restpunkte der anderen eingeben (per Tippen, +1/+5/+10 oder direkt), Ergebnis prüfen und speichern
 - **Option „Eigene Restpunkte abziehen“**: Jeder andere Spieler verliert seine eigenen Restpunkte. Der Gewinner erhält trotzdem die Summe
 - **Fortschrittsanzeige** bis zum Ziel, Platzierungen und Führungsmarkierung
@@ -21,7 +21,7 @@ Eine kleine, responsive Web-App (PWA) zum Zählen der Punkte beim Triominos. Fü
 - Mit der Option „Eigene Restpunkte abziehen“ verliert jeder andere Spieler seine eigenen Restpunkte. Der Gewinner verliert nie Punkte.
 - Gewonnen hat, wer zuerst das Ziel erreicht und allein an der Spitze steht. Bei Gleichstand an der Spitze wird weitergespielt.
 
-Das Standardziel ist 200 Punkte. Es lässt sich in den Einstellungen ändern.
+Das offizielle Spielende liegt bei 400 Punkten. Das ist das Standardziel. Es lässt sich in den Einstellungen ändern.
 
 ## Starten
 

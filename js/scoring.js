@@ -14,9 +14,9 @@
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
-export const DEFAULT_TARGET = 200;
+export const DEFAULT_TARGET = 400;
 /** Vorgaben für das Auswahlfeld. `null` bedeutet „ohne Ziel“, das Spiel wird manuell beendet. */
-export const TARGET_OPTIONS = [100, 150, 200, 250, 300, null];
+export const TARGET_OPTIONS = [100, 150, 200, 250, 300, 400, null];
 export const MAX_REMAINING = 999;
 const MAX_TARGET = 9999;
 const MAX_NAME_LENGTH = 20;
