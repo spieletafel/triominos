@@ -3,9 +3,9 @@
 :root {
   --bg: #f5efe3;
   --surface: #fffdf8;
-  --ink: #0f141e;
-  --muted: #465064;
-  --line: #b9ae93;
+  --ink: #05080d;
+  --muted: #2b3343;
+  --line: #8a7d62;
   --accent: #1f7a72;
   --accent-ink: #ffffff;
   --shadow: 0 6px 20px rgba(28, 34, 48, 0.08);
@@ -25,9 +25,9 @@
   :root {
     --bg: #111821;
     --surface: #1b2430;
-    --ink: #fbf9f4;
-    --muted: #c6cdd8;
-    --line: #5a6a84;
+    --ink: #ffffff;
+    --muted: #dbe2ec;
+    --line: #7d8fa9;
     --accent: #3fb3a8;
     --accent-ink: #0c1620;
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
