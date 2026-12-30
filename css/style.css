@@ -789,10 +789,18 @@ dialog[open] {
   font-size: 0.9rem;
 }
 
+.panel-body > .field,
+.tile-grid {
+  min-width: 0;
+}
+
 .tile-grid {
   display: grid;
   /* So viele Spalten wie passen, jede mindestens 64 px breit */
   grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  width: 100%;
+  /* Höchstens zehn Felder pro Reihe: zehn × 64 px plus Abstände */
+  max-width: calc(10 * 64px + 9 * 8px);
   gap: 8px;
 }
 
