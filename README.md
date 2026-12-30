@@ -1,24 +1,30 @@
 # Triominos-Zähler
 
-Eine responsive Web-App (PWA) zum Zählen der Punkte beim Triominos nach der Spielanleitung. Für 2 bis 5 Spieler, auf Handy, Tablet und Desktop. Nach dem ersten Laden funktioniert sie auch offline und lässt sich auf dem Startbildschirm installieren.
+Eine responsive Web-App (PWA) zum Zählen der Punkte beim Triominos nach der Spielanleitung. Für 2 bis 6 Spieler, auf Handy, Tablet und Desktop. Nach dem ersten Laden funktioniert sie auch offline und lässt sich auf dem Startbildschirm installieren.
+
+Live-Version: <https://spieletafel.github.io/triominos/> (siehe [Veröffentlichung](docs/veroeffentlichen.md)).
 
 ## Funktionen
 
-- **2 bis 5 Spieler** im Uhrzeigersinn, optional mit Namen (max. 20 Zeichen)
-- **Startspieler** wird pro Runde ausgewählt
-- **Zug erfassen**: Augensumme des gelegten Steins (0 bis 15) und Bonus (Brücke, Sechseck, doppeltes und dreifaches Sechseck). Außerdem Ziehen und Aussetzen
-- **Steine ziehen** mit automatischer Strafe, der Vorrat wird mitgezählt (bei 2 bis 4 Spielern)
-- **Rundenende**: „Ausgelegt“ mit Bonus und Restpunkten der anderen, oder „Blockade“, bei der jeder seine Restpunkte abzieht. Restpunkte lassen sich pro Stein erfassen
+- **2 bis 6 Spieler** im Uhrzeigersinn, optional mit Namen (max. 20 Zeichen)
+- **Steinsatz wählbar:** 56 Steine (Ziffern 0 bis 5) oder 84 Steine (Ziffern 0 bis 6). Mit 6 Spielern ist der große Satz vorgewählt
+- **Startspieler** wird pro Runde ausgewählt. Danach öffnet der Aktionsbereich sofort den ersten Zug
+- **Zug erfassen:** Augensumme des gelegten Steins und Bonus (Brücke, Sechseck, doppeltes und dreifaches Sechseck). Außerdem Ziehen, Aussetzen und „nicht legbar“
+- **Steine ziehen** mit automatischer Strafe. Der Vorrat wird mitgezählt, wenn die Startzahl bekannt ist
+- **Rundenende:** „Ausgelegt“ mit Bonus und Restpunkten der anderen, oder „Blockade“, bei der jeder seine Restpunkte abzieht. Restpunkte lassen sich als Summe oder pro Stein erfassen
 - **Ziel 400 Punkte** (wählbar, auch ohne Ziel). Wer das Ziel erreicht, dessen Runde ist die letzte. Danach gewinnt der höchste Stand
-- **Rückgängig**: jede Aktion lässt sich einzeln zurücknehmen
+- **Rechenschritte:** Jeder Zug steht mit Rechenweg und Zwischenstand in einer Zeile. Auf großen Bildschirmen neben dem Spielstand
+- **Rückgängig:** jede Aktion lässt sich einzeln zurücknehmen
 - **Automatisches Speichern** im Browser, auch nach dem Neuladen
-- Hell und dunkel (folgt der Systemeinstellung), Dialoge als Bottom-Sheet auf dem Handy
+- Hell und dunkel (folgt der Systemeinstellung)
+
+Die Bedienung findet im Aktionsbereich unter dem Spielstand statt. Es gibt keine Popups für Zug, Startspieler oder Rundenende. Nur das Bestätigen von Löschen und Zurücknehmen öffnet ein kleines Fenster.
 
 ## Punkteregeln
 
 | Ereignis | Punkte |
 | --- | --- |
-| Gelegter Stein | Augensumme der drei Seiten (0 bis 15, Ziffern 0 bis 5) |
+| Gelegter Stein | Augensumme der drei Seiten (0 bis 15 im Standardsatz, 0 bis 18 im großen Satz) |
 | Bonus Brücke / Sechseck / doppeltes / dreifaches Sechseck | +40 / +50 / +60 / +70 |
 | Jeder gezogene Stein | −5 |
 | Drei Steine gezogen und nicht angelegt | zusätzlich −10 (insgesamt −25) |
@@ -26,9 +32,20 @@ Eine responsive Web-App (PWA) zum Zählen der Punkte beim Triominos nach der Spi
 | Blockade (niemand kann mehr legen) | Jeder zieht seine Restpunkte von seinem Stand ab |
 | Aussetzen (Vorrat leer) | keine Strafe |
 
+Die vollständige Umsetzung, Beispiele und offene Punkte stehen in [docs/regeln.md](docs/regeln.md).
+
 **Spielende:** Erreicht ein Spieler das Ziel (Standard 400), wird die laufende Runde noch zu Ende gespielt. Danach gewinnt der höchste Stand. Bei Gleichstand an der Spitze geht das Spiel weiter.
 
-**Vorrat:** Bei 2 Spielern liegen 9 Steine pro Person aus, bei 3 und 4 Spielern je 7, bei insgesamt 56 Steinen. Für 5 Spieler ist die Startzahl in der Anleitung nicht angegeben. Dort zählt die App den Vorrat nicht mit, und die Aussetzen-Option ist immer verfügbar.
+## Steinsätze und Vorrat
+
+| Satz | Steine | Ziffern | Augensumme | Startzahl je Spieler |
+| --- | --- | --- | --- | --- |
+| Standard | 56 | 0 bis 5 | 0 bis 15 | 2 Spieler: 9, 3 und 4 Spieler: 7 |
+| Groß | 84 | 0 bis 6 | 0 bis 18 | noch nicht festgelegt |
+
+Die Steine eines Satzes sind alle Kombinationen aus drei Ziffern, jede genau einmal (56 = C(8,3), 84 = C(9,3)).
+
+Der **Vorrat** ist `Steine − Spieler × Startzahl − gezogene Steine der Runde`. Er wird pro Runde neu berechnet. Ist die Startzahl für Satz und Spielerzahl nicht bekannt, zeigt die App den Vorrat nicht an. Dann darf man beliebig oft ziehen, und das Aussetzen ist immer möglich. Das betrifft den großen Satz und 5 oder 6 Spieler im Standardsatz.
 
 ## Starten
 
@@ -38,7 +55,7 @@ Die App besteht aus statischen Dateien ohne Build-Schritt.
 npm start            # startet einen lokalen Server auf http://localhost:8080
 ```
 
-oder direkt mit beliebigem Webserver, z. B. `python3 -m http.server 8080`.
+Oder mit einem beliebigen Webserver, zum Beispiel `python3 -m http.server 8080`.
 
 ### Auf dem Handy installieren
 
@@ -55,21 +72,28 @@ Die Spiellogik liegt in `js/scoring.js` und hat keine Abhängigkeit zur Oberflä
 npm test
 ```
 
+Die Oberfläche ist nicht automatisch getestet. Browser-Tests (Playwright) liegen nicht im Repository.
+
+## Dokumentation
+
+| Datei | Inhalt |
+| --- | --- |
+| [README.md](README.md) | Überblick, Start, Tests, Dateien |
+| [docs/regeln.md](docs/regeln.md) | Umsetzung der Spielregeln, Beispiele, offene Punkte |
+| [docs/veroeffentlichen.md](docs/veroeffentlichen.md) | Veröffentlichung als GitHub Pages |
+| [docs/architektur.md](docs/architektur.md) | Aufbau der Software, Ereignisse, Speicher, Service Worker |
+
 ## Dateien
 
 | Datei | Zweck |
 | --- | --- |
-| `index.html` | Oberfläche (Einstellungen, Spielstand, Dialoge für Zug, Rundenende und Startspieler) |
-| `css/style.css` | Layout, Farben, Responsive-Regeln, Dark Mode |
-| `js/scoring.js` | Spiellogik: Ereignisse, Auswertung, Punkte, Vorrat, Spielende |
+| `index.html` | Oberfläche: Einstellungen, Spielstand, Aktionsbereich, Rechenschritte |
+| `css/style.css` | Layout, Farben, Responsive-Regeln, Dark Mode, Animation |
+| `js/scoring.js` | Spiellogik: Steinsätze, Ereignisse, Auswertung, Punkte, Vorrat, Spielende, Rechenschritte |
 | `js/app.js` | Verbindung von Oberfläche und Logik, Speichern im `localStorage` |
 | `sw.js` | Service Worker für den Offline-Betrieb |
 | `manifest.webmanifest` | Installations-Metadaten (Name, Icons, Farben) |
 | `icons/` | App-Icons (SVG und PNG) |
 | `test/scoring.test.js` | Tests für die Punkteregeln |
-
-## Hinweise zur Pflege
-
-- Jede Aktion wird als Ereignis gespeichert. Punktestand und Zustand werden daraus berechnet. „Rückgängig“ entfernt das letzte Ereignis.
-- Die Spieldaten liegen nur im Browser des jeweiligen Geräts (`localStorage`, Schlüssel `triominos-zaehler:v2`). Ein Spiel aus der früheren Version (Schlüssel `v1`) wird nicht übernommen.
-- Nach Änderungen an den App-Dateien in `sw.js` die Konstante `CACHE` erhöhen (z. B. `triominos-zaehler-v3`). So werden alte Caches auf den Geräten entfernt.
+| `docs/` | Ausführliche Dokumentation |
+| `LICENSE` | MIT-Lizenz |
