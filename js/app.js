@@ -563,6 +563,7 @@ function playChosen() {
   const total = turnChoice.value + turnChoice.bonus;
   if (!run((g) => playTile(g, turnChoice.value, turnChoice.bonus))) return;
   resetTurnChoice();
+  render();
   if (last) {
     toast(`${game.players[player].name}: +${total} Punkte. Die Runde wird beendet.`);
     openEnd({ winner: player });
@@ -580,6 +581,7 @@ function stuckChosen() {
   const player = analyze(game).player;
   if (!run((g) => stuckTurn(g))) return;
   resetTurnChoice();
+  render();
   const next = game.players[analyze(game).player].name;
   toast(`${game.players[player].name}: nicht legbar, ${MINUS}${STUCK_TOTAL} Punkte. Als Nächstes: ${next}.`);
 }
@@ -588,6 +590,7 @@ function passChosen() {
   const before = analyze(game).player;
   if (!run((g) => passTurn(g))) return;
   resetTurnChoice();
+  render();
   const next = game.players[analyze(game).player].name;
   toast(`${game.players[before].name} setzt aus. Als Nächstes: ${next}.`);
 }
