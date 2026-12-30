@@ -1138,13 +1138,6 @@ dialog[open] {
   width: 100%;
 }
 
-.preview {
-  margin: 0;
-  font-weight: 700;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
 .action-grid {
   display: grid;
   gap: 8px;

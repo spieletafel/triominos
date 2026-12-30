@@ -510,11 +510,6 @@ function turnPanel(s) {
     el(
       'div',
       { class: 'panel-foot' },
-      el('p', {
-        class: 'preview',
-        'aria-live': 'polite',
-        text: projected === null ? 'Augen wählen, dann siehst du den Stand danach.' : `Danach: ${name} ${String(projected).replace('-', MINUS)} Punkte`,
-      }),
       el('button', {
         type: 'button',
         class: 'btn primary big',
