@@ -479,8 +479,11 @@ function turnPanel(s) {
     drawStat(s),
 
     el(
+      'div',
+      { class: 'value-area' },
+    el(
       'fieldset',
-      { class: 'field' },
+      { class: 'field tile-field' },
       el('legend', { text: 'Augensumme der drei Seiten' }),
       el(
         'div',
@@ -503,7 +506,7 @@ function turnPanel(s) {
 
     el(
       'fieldset',
-      { class: 'field' },
+      { class: 'field bonus-field' },
       el('legend', { text: 'Bonus' }),
       el(
         'div',
@@ -514,9 +517,12 @@ function turnPanel(s) {
             {
               type: 'button',
               class: 'option',
+              'data-bonus': String(bonus.value),
+              'aria-label': bonus.value ? `${bonus.label}, +${bonus.value}` : 'Kein Bonus',
               'aria-pressed': String(turnChoice.bonus === bonus.value),
               onclick: () => {
-                turnChoice.bonus = bonus.value;
+                // Erneutes Antippen nimmt den Bonus wieder weg
+                turnChoice.bonus = turnChoice.bonus === bonus.value ? 0 : bonus.value;
                 render();
               },
             },
@@ -526,6 +532,7 @@ function turnPanel(s) {
           ),
         ),
       ),
+    ),
     ),
 
     el(

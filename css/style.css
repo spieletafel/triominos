@@ -1610,3 +1610,63 @@ dialog[open] {
 .round-panel.is-turn .tile-chip:not([aria-pressed="true"]) {
   border-color: var(--c);
 }
+
+/* ───────────── Handy: Zahlen und Bonus in einem Raster ───────────── */
+
+@media (max-width: 600px) {
+  /* Der Container legt Augenzahlen und Bonus in eine gemeinsame Tabelle */
+  .value-area {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+    gap: 5px;
+  }
+
+  .value-area > .field {
+    display: contents;
+  }
+
+  .value-area legend {
+    display: none;
+  }
+
+  .value-area .tile-grid,
+  .value-area .option-list {
+    display: contents;
+  }
+
+  .value-area .tile-chip,
+  .value-area .option {
+    aspect-ratio: 1 / 1;
+    min-height: 0;
+    width: 100%;
+  }
+
+  .value-area .option {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding: 2px;
+    border-radius: 10px;
+    text-align: center;
+  }
+
+  /* „Kein Bonus“ entfällt auf dem Handy, ohne Auswahl gilt kein Bonus */
+  .value-area .option[data-bonus="0"] {
+    display: none;
+  }
+
+  .value-area .option .long {
+    display: none;
+  }
+
+  .value-area .option .short {
+    display: block;
+    font-size: 0.62rem;
+    line-height: 1.1;
+  }
+
+  .value-area .option strong {
+    font-size: 0.95rem;
+  }
+}
+
