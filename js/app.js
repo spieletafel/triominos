@@ -477,7 +477,6 @@ function turnPanel(s) {
   return el(
     'div',
     { class: 'panel-body', style: playerColor(s.player) },
-    el('p', { class: 'eyebrow phone-hide', text: 'Am Zug' }),
     el('h2', { class: 'panel-title turn-name', text: `Zug von ${name}` }),
     drawStat(s),
 
