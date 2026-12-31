@@ -66,12 +66,18 @@ const STUCK_TOTAL = DRAW_PENALTY * MAX_DRAWS + STUCK_PENALTY;
 /** Entfernt leere Einträge (null, false), bevor sie an replaceChildren gehen. */
 const nodes = (...items) => items.filter((item) => item !== null && item !== undefined && item !== false);
 
-function toast(message) {
+/**
+ * Kurze Rückmeldung. `tone`: 'good' (Punkte), 'warn' (Strafe, Fehler), 'info'.
+ * Längere Texte bleiben länger stehen. Ein Tipp schließt die Meldung.
+ */
+function toast(message, { tone = 'info' } = {}) {
   const node = $('#toast');
   node.textContent = message;
-  node.classList.add('show');
+  node.className = `toast show is-${tone}`;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => node.classList.remove('show'), 2800);
+  const duration = Math.min(5000, Math.max(2500, message.length * 55));
+  toast.timer = setTimeout(() => node.classList.remove('show'), duration);
+  if (tone === 'good' && 'vibrate' in navigator) navigator.vibrate(12);
 }
 
 /* ───────────────────────── Speicher ───────────────────────── */
@@ -102,7 +108,7 @@ function saveGame() {
     if (game) localStorage.setItem(STORAGE_KEY, JSON.stringify(game));
     else localStorage.removeItem(STORAGE_KEY);
   } catch {
-    toast('Speichern nicht möglich. Der Browser-Speicher ist voll oder deaktiviert.');
+    toast('Speichern nicht möglich. Der Browser-Speicher ist voll oder deaktiviert.', { tone: 'warn' });
   }
 }
 
@@ -149,7 +155,7 @@ function run(action) {
     render();
     return true;
   } catch (error) {
-    toast(error.message);
+    toast(error.message, { tone: 'warn' });
     return false;
   }
 }
@@ -384,9 +390,16 @@ function renderRoundPanel(s) {
   }
   if (!s.open) {
     endOpen = false;
+    panel.classList.remove('is-turn');
+    panel.style.removeProperty('--c');
     panel.replaceChildren(startPanel(s));
     return;
   }
+  // Der Zug-Bereich trägt die Farbe des aktiven Spielers, auch Rahmen und Knöpfe.
+  const onTurn = !endOpen;
+  panel.classList.toggle('is-turn', onTurn);
+  if (onTurn) panel.style.setProperty('--c', `var(--p${s.player})`);
+  else panel.style.removeProperty('--c');
   panel.replaceChildren(endOpen ? endPanel(s) : turnPanel(s));
 }
 
@@ -436,7 +449,7 @@ function startPanel(s) {
             class: 'winner-choice',
             style: playerColor(i),
             onclick: () => {
-              if (run((g) => startRound(g, i))) toast(`Runde ${analyze(game).roundCount} beginnt. Zug von ${player.name}.`);
+              if (run((g) => startRound(g, i))) toast(`Runde ${analyze(game).roundCount} beginnt. ${player.name} ist am Zug.`);
             },
           },
           el('span', { class: 'avatar', 'aria-hidden': 'true', text: initial(player.name) }),
@@ -620,12 +633,12 @@ function playChosen() {
   resetTurnChoice();
   render();
   if (last) {
-    toast(`${game.players[player].name}: +${total} Punkte. Die Runde wird beendet.`);
+    toast(`+${total} für ${game.players[player].name}. Die Runde endet.`, { tone: 'good' });
     openEnd({ winner: player });
     return;
   }
   const next = game.players[analyze(game).player].name;
-  toast(`${game.players[player].name}: +${total} Punkte. Als Nächstes: ${next}.`);
+  toast(`+${total} für ${game.players[player].name}. Weiter mit ${next}.`, { tone: 'good' });
 }
 
 function drawChosen() {
@@ -640,7 +653,7 @@ function stuckChosen() {
   resetTurnChoice();
   render();
   const next = game.players[analyze(game).player].name;
-  toast(`${game.players[player].name}: nicht legbar, ${MINUS}${STUCK_TOTAL} Punkte. Als Nächstes: ${next}.`);
+  toast(`${game.players[player].name} nicht legbar: ${MINUS}${STUCK_TOTAL}. Weiter mit ${next}.`, { tone: 'warn' });
 }
 
 function passChosen() {
@@ -649,7 +662,7 @@ function passChosen() {
   resetTurnChoice();
   render();
   const next = game.players[analyze(game).player].name;
-  toast(`${game.players[before].name} setzt aus. Als Nächstes: ${next}.`);
+  toast(`${game.players[before].name} setzt aus. Weiter mit ${next}.`, { tone: 'warn' });
 }
 
 /* ───────────────────────── Rundenende ───────────────────────── */
@@ -766,7 +779,7 @@ function refreshEndRow(index) {
 
 function addTile(index, value) {
   if (endChoice.tiles[index].length === 0 && endChoice.points[index] > 0) {
-    toast('Die Summe wurde durch die Steine ersetzt.');
+    toast('Summe wird jetzt aus den Steinen berechnet.');
   }
   endChoice.tiles[index] = [...endChoice.tiles[index], value];
   endChoice.points[index] = tileSum(endChoice.tiles[index]);
@@ -943,9 +956,9 @@ function saveEndRound() {
     endOpen = false;
     const s = analyze(game);
     if (s.finished) {
-      toast(`${game.players[s.winner].name} gewinnt das Spiel!`);
+      toast(`${game.players[s.winner].name} gewinnt das Spiel!`, { tone: 'good' });
     } else {
-      toast('Runde beendet. Wer beginnt die nächste?');
+      toast('Runde beendet. Wer beginnt?', { tone: 'good' });
     }
   }
 }
@@ -1041,7 +1054,7 @@ function bindEvents() {
   $('#banner-new').addEventListener('click', () => openSetup());
 
   $('#banner-continue').addEventListener('click', () => {
-    if (run((g) => withTarget(g, null))) toast('Ohne Ziel weiterspielen. Beende das Spiel, wenn ihr fertig seid.');
+    if (run((g) => withTarget(g, null))) toast('Ohne Ziel. Beendet wird das Spiel, wenn ihr fertig seid.');
   });
 }
 
@@ -1050,6 +1063,7 @@ function bindEvents() {
 function init() {
   buildTargetOptions();
   bindEvents();
+  $('#toast').addEventListener('click', () => $('#toast').classList.remove('show'));
 
   if (game) {
     render();

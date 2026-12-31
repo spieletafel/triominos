@@ -867,22 +867,55 @@ dialog[open] {
   left: 50%;
   bottom: calc(20px + env(safe-area-inset-bottom));
   z-index: 40;
-  max-width: calc(100vw - 32px);
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
   padding: 12px 18px;
+  font-weight: 600;
+  line-height: 1.35;
   color: var(--bg);
   background: var(--ink);
+  border-left: 6px solid var(--accent);
   border-radius: 14px;
   box-shadow: var(--shadow);
   text-align: center;
   pointer-events: none;
   opacity: 0;
   transform: translate(-50%, 16px);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast.is-warn {
+  border-left-color: #b45309;
 }
 
 .toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* Handy und Tablet: oben, damit die Meldung nicht die Aktionsknöpfe unten verdeckt.
+   Ein Tipp schließt sie. */
+@media (max-width: 900px) {
+  .toast {
+    top: calc(10px + env(safe-area-inset-top));
+    bottom: auto;
+    width: max-content;
+    max-width: min(560px, calc(100vw - 24px));
+    font-size: 1.05rem;
+    padding: 14px 18px;
+    pointer-events: auto;
+    transform: translate(-50%, -16px);
+  }
+
+  .toast.show {
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
 }
 
 /* ───────────── Größenklassen ───────────── */
@@ -1562,4 +1595,18 @@ dialog[open] {
     padding: 6px 8px;
     font-size: 0.95rem;
   }
+}
+
+/* ───────────── Zug-Bereich in der Farbe des aktiven Spielers ───────────── */
+
+.round-panel.is-turn {
+  border: 2px solid var(--c);
+  background: color-mix(in srgb, var(--c) 6%, var(--surface));
+  accent-color: var(--c);
+}
+
+.round-panel.is-turn .btn,
+.round-panel.is-turn .option,
+.round-panel.is-turn .tile-chip:not([aria-pressed="true"]) {
+  border-color: var(--c);
 }
