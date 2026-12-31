@@ -1693,3 +1693,29 @@ dialog[open] {
     font-size: 0.95rem;
   }
 }
+
+/* ───────────── Spielstand: kompakte Karten ab 601 px ─────────────
+   Name oben, darunter Punkte links und Platzierung rechts, der Fortschrittsbalken
+   unten. Das spart gegenüber dem Untereinander etwa die Hälfte der Höhe. */
+@media (min-width: 601px) {
+  .player-card {
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "head head"
+      "score sub"
+      "bar bar";
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 6px;
+    padding: 12px 14px;
+  }
+
+  .player-card .player-head { grid-area: head; }
+  .player-card .score { grid-area: score; font-size: 2.1rem; }
+  .player-card .sub {
+    grid-area: sub;
+    text-align: right;
+    font-size: 0.85rem;
+  }
+  .player-card .bar { grid-area: bar; }
+}
