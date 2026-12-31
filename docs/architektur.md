@@ -50,4 +50,4 @@ Das Spiel selbst (`createGame`) speichert Spieler, Ziel und Steinsatz (`set`). �
 ## Tests
 
 - `npm test` f체hrt die Logik-Tests mit dem Node-Test-Runner aus.
-- Die Oberfl채che wurde mit Playwright im Browser gepr체ft. Diese Tests liegen nicht im Repository.
+- Die Oberfl채che wird mit Playwright im Browser gepr체ft (`npm run e2e`, Tests in `e2e/`). Die Tests laufen auch in GitHub Actions.

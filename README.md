@@ -72,7 +72,16 @@ Die Spiellogik liegt in `js/scoring.js` und hat keine Abhängigkeit zur Oberflä
 npm test
 ```
 
-Die Oberfläche ist nicht automatisch getestet. Browser-Tests (Playwright) liegen nicht im Repository.
+Die Oberfläche wird mit Playwright im Browser geprüft (Einrichtung, Zug, nicht legbar, Runde beenden, Rückgängig, sechs Spieler mit großem Satz). Die Tests liegen in `e2e/`:
+
+```sh
+npm install
+npx playwright install chromium
+python3 -m http.server 8080 &     # oder ein anderer statischer Server
+npm run e2e                       # TRIOMINOS_URL=http://127.0.0.1:8080/index.html als Standard
+```
+
+Auf GitHub laufen beide Testarten bei jedem Push (`.github/workflows/test.yml`).
 
 ## Dokumentation
 
@@ -95,6 +104,7 @@ Die Oberfläche ist nicht automatisch getestet. Browser-Tests (Playwright) liege
 | `manifest.webmanifest` | Installations-Metadaten (Name, Icons, Farben) |
 | `icons/` | App-Icons (SVG und PNG) |
 | `test/scoring.test.js` | Tests für die Punkteregeln |
+| `e2e/` | Browser-Tests mit Playwright (`npm run e2e`) |
 | `docs/` | Ausführliche Dokumentation |
 | `LICENSE` | MIT-Lizenz |
 
