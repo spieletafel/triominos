@@ -18,7 +18,6 @@ import {
   drawTile,
   endRound,
   gameSet,
-  leaderIndices,
   passTurn,
   playTile,
   rankings,
@@ -325,7 +324,6 @@ function renderBanner(s) {
 
 function renderScoreboard(s) {
   const totals = s.scores;
-  const leaders = leaderIndices(totals);
   const ranks = rankings(totals);
   const target = game.target;
 
@@ -334,8 +332,8 @@ function renderScoreboard(s) {
       const score = totals[i];
       const isWinner = s.winner === i;
       const isTurn = s.open && s.player === i;
-      const isLeader = leaders.includes(i);
-      const badge = isWinner ? 'Sieger' : isTurn ? 'Am Zug' : isLeader ? 'Führt' : null;
+      // Rahmen und Plakette zeigen nur den aktiven Spieler (bzw. den Sieger am Ende)
+      const badge = isWinner ? 'Sieger' : isTurn ? 'Am Zug' : null;
       const percent = target ? Math.max(0, Math.min(100, (score / target) * 100)) : 0;
       const status =
         target === null
@@ -345,7 +343,7 @@ function renderScoreboard(s) {
       return el(
         'article',
         {
-          class: `player-card${isWinner || isLeader ? ' is-leader' : ''}${isTurn ? ' is-turn' : ''}`,
+          class: `player-card${isWinner ? ' is-winner' : ''}${isTurn ? ' is-turn' : ''}`,
           style: playerColor(i),
           'aria-label': `${player.name}: ${score} Punkte`,
         },
@@ -354,7 +352,7 @@ function renderScoreboard(s) {
           { class: 'player-head' },
           el('span', { class: 'avatar', 'aria-hidden': 'true', text: initial(player.name) }),
           el('h2', { class: 'pname', text: player.name }),
-          badge ? el('span', { class: badge === 'Am Zug' ? 'lead-badge phone-hide' : 'lead-badge', text: badge }) : null,
+          badge ? el('span', { class: 'lead-badge', text: badge }) : null,
         ),
         el('p', { class: 'score', text: String(score) }),
         target !== null

@@ -387,7 +387,8 @@ select:focus-visible {
   box-shadow: var(--shadow);
 }
 
-.player-card.is-leader {
+.player-card.is-turn,
+.player-card.is-winner {
   box-shadow: 0 0 0 3px var(--c), var(--shadow);
 }
 
@@ -1677,6 +1678,23 @@ dialog[open] {
 
   .value-area .option strong {
     font-size: 0.95rem;
+  }
+}
+
+/* Handy: Die Plakette „Am Zug“ steht als eigene Zeile über dem Namen,
+   damit sie den Namen nicht überdeckt. */
+@media (max-width: 600px) {
+  .player-head:has(.lead-badge) {
+    flex-wrap: wrap;
+  }
+
+  .player-card .lead-badge {
+    position: static;
+    order: -1;
+    flex-basis: 100%;
+    justify-self: start;
+    width: max-content;
+    margin-bottom: 2px;
   }
 }
 
