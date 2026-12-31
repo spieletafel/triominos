@@ -336,10 +336,11 @@ function renderScoreboard(s) {
       // Am Zug wird als Symbol gezeigt, der Sieger als Plakette mit Text
       const badge = isWinner ? 'Sieger' : null;
       const percent = target ? Math.max(0, Math.min(100, (score / target) * 100)) : 0;
-      const status =
-        target === null
-          ? `Platz ${ranks[i]}`
-          : `Platz ${ranks[i]} · noch ${Math.max(0, target - score)} bis ${target}`;
+      const remaining = target === null ? null : Math.max(0, target - score);
+      // Handy: ausführlich, Desktop und Tablet: kurz (Rest in Punkten)
+      const status = remaining === null
+        ? { long: `Platz ${ranks[i]}`, short: `Platz ${ranks[i]}` }
+        : { long: `Platz ${ranks[i]} · noch ${remaining} bis ${target}`, short: `Platz ${ranks[i]} · ${remaining}` };
 
       return el(
         'article',
@@ -374,7 +375,9 @@ function renderScoreboard(s) {
               el('span', { style: { width: `${percent}%` } }),
             )
           : null,
-        el('p', { class: 'sub', text: status }),
+        el('p', { class: 'sub' },
+          el('span', { class: 'status-long', text: status.long }),
+          el('span', { class: 'status-short', text: status.short })),
       );
     }),
   );
