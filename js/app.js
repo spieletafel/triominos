@@ -67,7 +67,7 @@ const nodes = (...items) => items.filter((item) => item !== null && item !== und
 
 /**
  * Kurze Rückmeldung. `tone`: 'good' (Punkte), 'warn' (Strafe, Fehler), 'info'.
- * Längere Texte bleiben länger stehen. Ein Tipp schließt die Meldung.
+ * Längere Texte bleiben länger stehen. Die Meldung blockiert keine Klicks.
  */
 function toast(message, { tone = 'info' } = {}) {
   const node = $('#toast');
@@ -1072,7 +1072,6 @@ function bindEvents() {
 function init() {
   buildTargetOptions();
   bindEvents();
-  $('#toast').addEventListener('click', () => $('#toast').classList.remove('show'));
 
   if (game) {
     render();

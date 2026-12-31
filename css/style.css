@@ -919,7 +919,7 @@ dialog[open] {
 }
 
 /* Handy und Tablet: oben, damit die Meldung nicht die Aktionsknöpfe unten verdeckt.
-   Ein Tipp schließt sie. */
+   Die Meldung nimmt keine Klicks an, damit sie die Knöpfe darunter nicht blockiert. */
 @media (max-width: 900px) {
   .toast {
     top: calc(10px + env(safe-area-inset-top));
@@ -928,7 +928,6 @@ dialog[open] {
     max-width: min(560px, calc(100vw - 24px));
     font-size: 1.05rem;
     padding: 14px 18px;
-    pointer-events: auto;
     transform: translate(-50%, -16px);
   }
 
