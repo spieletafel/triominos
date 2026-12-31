@@ -426,12 +426,12 @@ select:focus-visible {
   font-size: 1.05rem;
 }
 
-/* Die Plakette sitzt auf der oberen Kartenkante, damit der Name genug Platz hat. */
+/* Plakette „Sieger“ und Symbol „Am Zug“ stehen in der Kopfzeile der Karte,
+   innerhalb des Rahmens, damit sie sich nicht mit ihm überlappen. */
 .lead-badge {
-  position: absolute;
-  top: -11px;
-  right: 12px;
-  padding: 3px 10px;
+  flex: none;
+  margin-left: auto;
+  padding: 2px 9px;
   border-radius: 999px;
   background: var(--c);
   color: var(--avatar-ink);
@@ -439,7 +439,20 @@ select:focus-visible {
   font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+
+.turn-mark {
+  flex: none;
+  margin-left: auto;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--avatar-ink);
+  font-size: 0.7rem;
+  line-height: 1;
 }
 
 .score {
@@ -1681,21 +1694,3 @@ dialog[open] {
     font-size: 0.95rem;
   }
 }
-
-/* Handy: Die Plakette „Am Zug“ steht als eigene Zeile über dem Namen,
-   damit sie den Namen nicht überdeckt. */
-@media (max-width: 600px) {
-  .player-head:has(.lead-badge) {
-    flex-wrap: wrap;
-  }
-
-  .player-card .lead-badge {
-    position: static;
-    order: -1;
-    flex-basis: 100%;
-    justify-self: start;
-    width: max-content;
-    margin-bottom: 2px;
-  }
-}
-
