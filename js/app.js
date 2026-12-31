@@ -348,7 +348,7 @@ function renderScoreboard(s) {
           { class: 'player-head' },
           el('span', { class: 'avatar', 'aria-hidden': 'true', text: initial(player.name) }),
           el('h2', { class: 'pname', text: player.name }),
-          badge ? el('span', { class: 'lead-badge', text: badge }) : null,
+          badge ? el('span', { class: badge === 'Am Zug' ? 'lead-badge phone-hide' : 'lead-badge', text: badge }) : null,
         ),
         el('p', { class: 'score', text: String(score) }),
         target !== null
@@ -461,14 +461,14 @@ function turnPanel(s) {
   return el(
     'div',
     { class: 'panel-body', style: playerColor(s.player) },
-    el('p', { class: 'eyebrow', text: 'Am Zug' }),
+    el('p', { class: 'eyebrow phone-hide', text: 'Am Zug' }),
     el('h2', { class: 'panel-title turn-name', text: `Zug von ${name}` }),
     drawStat(s),
 
     el(
       'fieldset',
       { class: 'field' },
-      el('legend', { text: 'Augensumme des gelegten Steins (alle drei Seiten)' }),
+      el('legend', { text: 'Augensumme der drei Seiten' }),
       el(
         'div',
         { class: 'tile-grid' },
@@ -507,7 +507,8 @@ function turnPanel(s) {
                 render();
               },
             },
-            el('span', { text: bonus.label }),
+            el('span', { class: 'long', text: bonus.label }),
+            el('span', { class: 'short', text: bonus.short }),
             el('strong', { text: bonus.value ? `+${bonus.value}` : '0' }),
           ),
         ),
@@ -524,7 +525,7 @@ function turnPanel(s) {
           turnChoice.last = event.target.checked;
         },
       }),
-      el('span', { text: 'Das ist mein letzter Stein (die Runde endet)' }),
+      el('span', { text: 'Letzter Stein (Runde endet)' }),
     ),
 
     el(
@@ -539,7 +540,7 @@ function turnPanel(s) {
       }),
     ),
 
-    el('p', { class: 'section-title', text: 'Oder nicht legen' }),
+    el('p', { class: 'section-title phone-hide', text: 'Oder nicht legen' }),
     el(
       'div',
       { class: 'action-grid' },
@@ -554,7 +555,7 @@ function turnPanel(s) {
         ? el('button', {
             type: 'button',
             class: 'btn danger',
-            text: `Nicht legbar: Zug beenden (${MINUS}${STUCK_PENALTY} zusätzlich)`,
+            text: `Nicht legbar (${MINUS}${STUCK_PENALTY})`,
             onclick: stuckChosen,
           })
         : null,
@@ -564,14 +565,14 @@ function turnPanel(s) {
       el('button', {
         type: 'button',
         class: 'btn ghost',
-        text: 'Runde beenden (niemand kann mehr legen)',
+        text: 'Runde beenden',
         onclick: () => openEnd(null),
       }),
     ),
 
     el(
       'p',
-      { class: 'rule-note' },
+      { class: 'rule-note phone-hide' },
       `Jeder gezogene Stein kostet ${DRAW_PENALTY} Punkte. Nach dem dritten Stein darf er noch gelegt werden. Kann man auch den nicht anlegen, kostet der Zug zusätzlich ${STUCK_PENALTY} Punkte.`,
     ),
   );

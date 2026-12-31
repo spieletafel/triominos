@@ -1375,3 +1375,191 @@ dialog[open] {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ───────────── Desktop: Kurzbezeichnungen ausblenden ───────────── */
+
+.option .short {
+  display: none;
+}
+
+/* ───────────── Handy: Spielrunde ohne Scrollen ───────────── */
+
+@media (max-width: 600px) {
+  .phone-hide {
+    display: none !important;
+  }
+
+  .screen {
+    padding: 8px 10px 32px;
+  }
+
+  /* Überschrift bleibt für Hilfstechnik, der Platz geht an den Spielstand */
+  .topbar h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .topbar {
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+
+  .topbar .eyebrow {
+    margin: 0;
+    font-size: 0.8rem;
+  }
+
+  .top-actions .btn.small {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 0.9rem;
+  }
+
+  /* Drei Karten nebeneinander, bei sechs Spielern also zwei Reihen */
+  .scoreboard {
+    gap: 6px;
+    grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  }
+
+  .player-card {
+    gap: 1px;
+    padding: 5px 8px;
+  }
+
+  .player-head {
+    gap: 4px;
+  }
+
+  /* Die Farbe der Karte zeigt den Spieler, der Kreis mit Initiale entfällt */
+  .player-card .avatar {
+    display: none;
+  }
+
+  .player-card .pname {
+    font-size: 0.95rem;
+  }
+
+  .score {
+    font-size: 1.6rem;
+  }
+
+  .player-card .bar {
+    height: 5px;
+  }
+
+  .player-card .sub {
+    display: none;
+  }
+
+  .round-panel {
+    gap: 6px;
+    margin-top: 8px;
+    padding: 10px;
+    border-radius: 14px;
+  }
+
+  .panel-body {
+    gap: 6px;
+  }
+
+  /* Zähler und „Dieser Zug“ nebeneinander, auch auf schmalen Handys */
+  .draw-stat {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .draw-turn {
+    justify-items: end;
+  }
+
+  .draw-stat .draw-label {
+    font-size: 0.9rem;
+  }
+
+  .panel-title {
+    font-size: 1.2rem;
+  }
+
+  .draw-stat {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .big-number {
+    font-size: 2rem;
+  }
+
+  .draw-sub {
+    display: none;
+  }
+
+  .pip {
+    width: 14px;
+    height: 14px;
+  }
+
+  .tile-grid {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 5px;
+  }
+
+  .tile-chip {
+    font-size: 1.1rem;
+    border-radius: 10px;
+  }
+
+  .option-list {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .option {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 50px;
+    padding: 4px 4px;
+    text-align: center;
+  }
+
+  .option .long {
+    display: none;
+  }
+
+  .option .short {
+    display: inline;
+    font-size: 0.78rem;
+    line-height: 1.1;
+  }
+
+  .option strong {
+    font-size: 1rem;
+  }
+
+  .check {
+    font-size: 0.95rem;
+  }
+
+  .panel-foot {
+    gap: 6px;
+    padding-top: 0;
+  }
+
+  .panel-foot .btn.big {
+    min-height: 52px;
+    font-size: 1.05rem;
+  }
+
+  .action-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .action-grid .btn {
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 0.95rem;
+  }
+}

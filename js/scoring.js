@@ -46,11 +46,11 @@ export const OUT_BONUS = 25;
 export const MAX_REMAINING = 999;
 
 export const BONUS_OPTIONS = [
-  { value: 0, label: 'Kein Bonus' },
-  { value: 40, label: 'Brücke' },
-  { value: 50, label: 'Sechseck' },
-  { value: 60, label: 'Doppeltes Sechseck' },
-  { value: 70, label: 'Dreifaches Sechseck' },
+  { value: 0, label: 'Kein Bonus', short: 'Kein' },
+  { value: 40, label: 'Brücke', short: 'Brücke' },
+  { value: 50, label: 'Sechseck', short: 'Sechseck' },
+  { value: 60, label: 'Doppeltes Sechseck', short: 'Doppelt' },
+  { value: 70, label: 'Dreifaches Sechseck', short: 'Dreifach' },
 ];
 const BONUS_VALUES = BONUS_OPTIONS.map((bonus) => bonus.value);
 
