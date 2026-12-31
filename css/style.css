@@ -11,13 +11,15 @@
   --shadow: 0 6px 20px rgba(28, 34, 48, 0.08);
   --radius: 18px;
 
-  /* Spielerfarben (alle mit weißer Schrift gut lesbar) */
-  --p0: #c2410c;
-  --p1: #1d6fa3;
-  --p2: #a16207;
-  --p3: #6d28d9;
-  --p4: #15803d;
-  --p5: #be185d;
+  /* Spielerfarben: untereinander und zum Hintergrund möglichst weit auseinander.
+     Auf jeder Farbe liegt die Schrift in Weiß mit mindestens 4,5:1. */
+  --p0: #dc2c18; /* Rot */
+  --p1: #8a6400; /* Gold */
+  --p2: #078807; /* Grün */
+  --p3: #0a7bb8; /* Blau */
+  --p4: #5843d0; /* Violett */
+  --p5: #d61f8d; /* Magenta */
+  --avatar-ink: #ffffff;
 
   color-scheme: light dark;
 }
@@ -32,6 +34,14 @@
     --accent: #3fb3a8;
     --accent-ink: #0c1620;
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+    /* Auf dem dunklen Hintergrund helle Farben, darauf dunkle Schrift */
+    --p0: #f3a616; /* Gold */
+    --p1: #92dc38; /* Limette */
+    --p2: #49cab0; /* Türkis */
+    --p3: #209ff3; /* Himmelblau */
+    --p4: #d768f3; /* Violett */
+    --p5: #de7c86; /* Rosé */
+    --avatar-ink: #0c1620;
   }
 }
 
@@ -396,7 +406,7 @@ select:focus-visible {
   height: 32px;
   border-radius: 50%;
   background: var(--c);
-  color: #ffffff;
+  color: var(--avatar-ink);
   font-weight: 800;
   font-size: 0.95rem;
 }
@@ -422,7 +432,7 @@ select:focus-visible {
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--c);
-  color: #ffffff;
+  color: var(--avatar-ink);
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.3;
@@ -826,7 +836,7 @@ dialog[open] {
 .tile-chip:active {
   background: var(--c);
   border-color: var(--c);
-  color: #ffffff;
+  color: var(--avatar-ink);
 }
 
 .tile-list {
