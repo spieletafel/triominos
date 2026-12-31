@@ -11,14 +11,15 @@
   --shadow: 0 6px 20px rgba(28, 34, 48, 0.08);
   --radius: 18px;
 
-  /* Spielerfarben: untereinander und zum Hintergrund möglichst weit auseinander.
-     Auf jeder Farbe liegt die Schrift in Weiß mit mindestens 4,5:1. */
+  /* Spielerfarben in Zugreihenfolge: benachbarte Spieler (auch 6 → 1) liegen
+     farblich möglichst weit auseinander. Auf jeder Farbe liegt die Schrift in Weiß
+     mit mindestens 4,5:1. */
   --p0: #dc2c18; /* Rot */
-  --p1: #8a6400; /* Gold */
+  --p1: #0a7bb8; /* Blau */
   --p2: #078807; /* Grün */
-  --p3: #0a7bb8; /* Blau */
-  --p4: #5843d0; /* Violett */
-  --p5: #d61f8d; /* Magenta */
+  --p3: #d61f8d; /* Magenta */
+  --p4: #8a6400; /* Gold */
+  --p5: #5843d0; /* Violett */
   --avatar-ink: #ffffff;
 
   color-scheme: light dark;
@@ -36,11 +37,11 @@
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
     /* Auf dem dunklen Hintergrund helle Farben, darauf dunkle Schrift */
     --p0: #f3a616; /* Gold */
-    --p1: #92dc38; /* Limette */
-    --p2: #49cab0; /* Türkis */
-    --p3: #209ff3; /* Himmelblau */
-    --p4: #d768f3; /* Violett */
-    --p5: #de7c86; /* Rosé */
+    --p1: #209ff3; /* Himmelblau */
+    --p2: #92dc38; /* Limette */
+    --p3: #de7c86; /* Rosé */
+    --p4: #49cab0; /* Türkis */
+    --p5: #d768f3; /* Violett */
     --avatar-ink: #0c1620;
   }
 }
