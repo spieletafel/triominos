@@ -1087,10 +1087,10 @@ function updateKeepAwakeButton() {
   const on = keepAwake.wanted;
   // Handy: kurze Fassung, damit die Kopfzeile einzeilig bleibt
   const [long, short] = !on
-    ? ['Wach halten: aus', 'Wach: aus']
+    ? ['Keine Bildschirmsperre: aus', 'Ohne Sperre: aus']
     : keepAwake.active
-      ? ['Wach halten: an', 'Wach: an']
-      : ['Wach halten: tippen', 'Wach: tippen'];
+      ? ['Keine Bildschirmsperre: an', 'Ohne Sperre: an']
+      : ['Keine Bildschirmsperre: tippen', 'Ohne Sperre: tippen'];
   btn.setAttribute('aria-pressed', String(on));
   btn.replaceChildren(
     el('span', { class: 'ka-long', text: long }),

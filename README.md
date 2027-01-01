@@ -16,7 +16,7 @@ Live-Version: <https://spieletafel.github.io/triominos/> (siehe [Veröffentlichu
 - **Rechenschritte:** Jeder Zug steht mit Rechenweg und Zwischenstand in einer Zeile. Auf großen Bildschirmen neben dem Spielstand
 - **Rückgängig:** jede Aktion lässt sich einzeln zurücknehmen
 - **Automatisches Speichern** im Browser, auch nach dem Neuladen
-- **Wach halten:** Der Bildschirm bleibt eingeschaltet, solange die App offen ist. Über den Knopf „Wach halten“ in der Kopfzeile abschaltbar. Genutzt werden die Screen Wake Lock API oder, wo die fehlt, ein stummes Video im Hintergrund. Auf dem iPhone muss dafür einmal getippt werden
+- **Keine Bildschirmsperre:** Der Bildschirm bleibt eingeschaltet, solange die App offen ist. Über den Knopf „Keine Bildschirmsperre“ in der Kopfzeile abschaltbar. Genutzt werden die Screen Wake Lock API oder, wo die fehlt, ein stummes Video im Hintergrund. Auf dem iPhone muss dafür einmal getippt werden
 - Hell und dunkel (folgt der Systemeinstellung)
 
 Die Bedienung findet im Aktionsbereich unter dem Spielstand statt. Es gibt keine Popups für Zug, Startspieler oder Rundenende. Nur das Bestätigen von Löschen und Zurücknehmen öffnet ein kleines Fenster.
