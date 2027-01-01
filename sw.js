@@ -3,7 +3,7 @@
  * ohne dass der Cache-Name geändert werden muss. Bei Änderungen an dieser Datei den Cache-Namen
  * trotzdem erhöhen, damit alte Dateien aus dem Cache entfernt werden. */
 
-const CACHE = 'triominos-zaehler-v2';
+const CACHE = 'triominos-zaehler-v3';
 const APP_SHELL = [
   './',
   './index.html',
