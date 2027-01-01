@@ -3,13 +3,14 @@
  * ohne dass der Cache-Name geändert werden muss. Bei Änderungen an dieser Datei den Cache-Namen
  * trotzdem erhöhen, damit alte Dateien aus dem Cache entfernt werden. */
 
-const CACHE = 'triominos-zaehler-v1';
+const CACHE = 'triominos-zaehler-v2';
 const APP_SHELL = [
   './',
   './index.html',
   './css/style.css',
   './js/app.js',
   './js/scoring.js',
+  './js/keep-awake.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

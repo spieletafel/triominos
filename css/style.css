@@ -1735,3 +1735,18 @@ dialog[open] {
   }
 }
 
+/* „Wach halten“: auf dem Handy die kurze Beschriftung */
+.ka-short {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .ka-long {
+    display: none;
+  }
+
+  .ka-short {
+    display: inline;
+  }
+}
+

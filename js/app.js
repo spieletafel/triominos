@@ -27,6 +27,9 @@ import {
   undoLast,
   withTarget,
 } from './scoring.js';
+import { createKeepAwake } from './keep-awake.js';
+
+const keepAwake = createKeepAwake({ onChange: () => updateKeepAwakeButton() });
 
 const STORAGE_KEY = 'triominos-zaehler:v2';
 const MINUS = '\u2212';
@@ -1050,6 +1053,11 @@ function bindEvents() {
     showScreen('game');
   });
 
+  $('#keep-awake-btn').addEventListener('click', async () => {
+    await keepAwake.toggle();
+    updateKeepAwakeButton();
+  });
+
   $('#undo-btn').addEventListener('click', async () => {
     const last = game.events[game.events.length - 1];
     if (!last) return;
@@ -1072,9 +1080,32 @@ function bindEvents() {
 
 /* ───────────────────────── Start ───────────────────────── */
 
+/** Zeigt, ob der Bildschirm gerade wach gehalten wird oder auf eine Berührung wartet. */
+function updateKeepAwakeButton() {
+  const btn = $('#keep-awake-btn');
+  if (!btn) return;
+  const on = keepAwake.wanted;
+  // Handy: kurze Fassung, damit die Kopfzeile einzeilig bleibt
+  const [long, short] = !on
+    ? ['Wach halten: aus', 'Wach: aus']
+    : keepAwake.active
+      ? ['Wach halten: an', 'Wach: an']
+      : ['Wach halten: tippen', 'Wach: tippen'];
+  btn.setAttribute('aria-pressed', String(on));
+  btn.replaceChildren(
+    el('span', { class: 'ka-long', text: long }),
+    el('span', { class: 'ka-short', text: short }),
+  );
+  btn.title = on
+    ? 'Der Bildschirm bleibt während des Spiels eingeschaltet.'
+    : 'Der Bildschirm kann sich wie üblich abschalten.';
+}
+
 function init() {
   buildTargetOptions();
   bindEvents();
+  updateKeepAwakeButton();
+  keepAwake.start().then(updateKeepAwakeButton);
 
   if (game) {
     render();

@@ -127,6 +127,17 @@ await page.setViewportSize({ width: 390, height: 844 });
 await settle(page);
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/inline-mobile.png`, fullPage: true });
 
+// Wach halten: Schalter wechselt den Zustand (Klick per Skript, weil der Knopf auf dem Setup-Bildschirm verborgen ist)
+const keepAwakeState = () => page.evaluate(() => ({ pressed: document.querySelector('#keep-awake-btn').getAttribute('aria-pressed'), text: document.querySelector('#keep-awake-btn').textContent }));
+const before = await keepAwakeState();
+check('Wach halten ist standardmäßig an', before.pressed === 'true', before.text);
+await page.evaluate(() => document.querySelector('#keep-awake-btn').click());
+await page.waitForTimeout(150);
+check('Wach halten lässt sich ausschalten', (await keepAwakeState()).pressed === 'false');
+await page.evaluate(() => document.querySelector('#keep-awake-btn').click());
+await page.waitForTimeout(150);
+check('Wach halten lässt sich wieder einschalten', (await keepAwakeState()).pressed === 'true');
+
 const passed = results.filter(Boolean).length;
 console.log(`\n${passed}/${results.length} Prüfungen bestanden`);
 console.log(errors.length ? 'Browser-Fehler:\n' + errors.join('\n') : 'Keine Browser-Fehler.');
