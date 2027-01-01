@@ -1,5 +1,5 @@
 /**
- * „Wach halten“: verhindert, dass der Bildschirm während eines Spiels abschaltet.
+ * „Keine Bildschirmsperre“: verhindert, dass der Bildschirm während eines Spiels abschaltet.
  *
  * Zwei Wege, in dieser Reihenfolge:
  * 1. Screen Wake Lock API (Safari ab iOS 16.4, Chrome und Edge). Das System gibt die

@@ -601,7 +601,7 @@ function turnPanel(s) {
     el(
       'p',
       { class: 'rule-note phone-hide' },
-      `Jeder gezogene Stein kostet ${DRAW_PENALTY} Punkte. Nach dem dritten Stein darf er noch gelegt werden. Kann man auch den nicht anlegen, kostet der Zug zusätzlich ${STUCK_PENALTY} Punkte.`,
+      `Jeder gezogene Stein kostet ${DRAW_PENALTY} Punkte. Nach dem dritten Stein darf er noch angelegt werden. Kann er auch dann nicht angelegt werden, kostet der Zug zusätzlich ${STUCK_PENALTY} Punkte.`,
     ),
   );
 }
@@ -1087,10 +1087,10 @@ function updateKeepAwakeButton() {
   const on = keepAwake.wanted;
   // Handy: kurze Fassung, damit die Kopfzeile einzeilig bleibt
   const [long, short] = !on
-    ? ['Wach halten: aus', 'Wach: aus']
+    ? ['Keine Bildschirmsperre: aus', 'Ohne Sperre: aus']
     : keepAwake.active
-      ? ['Wach halten: an', 'Wach: an']
-      : ['Wach halten: tippen', 'Wach: tippen'];
+      ? ['Keine Bildschirmsperre: an', 'Ohne Sperre: an']
+      : ['Keine Bildschirmsperre: tippen', 'Ohne Sperre: tippen'];
   btn.setAttribute('aria-pressed', String(on));
   btn.replaceChildren(
     el('span', { class: 'ka-long', text: long }),
