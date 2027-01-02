@@ -45,7 +45,7 @@ Das Spiel selbst (`createGame`) speichert Spieler, Ziel und Steinsatz (`set`). �
 
 ## Service Worker
 
-`sw.js` liefert zuerst aus dem Netz und fällt auf den Cache zurück. Die Konstante `CACHE` bestimmt den Namen des Caches. Nach Änderungen an den App-Dateien ist das Netz-zuerst-Verhalten ausreichend, weil die Dateien bei jedem Laden aktualisiert werden. Ein neuer Cache-Name entfernt zusätzlich alte Dateien. Ihn erhöht man bei größeren Änderungen an `sw.js` selbst.
+`sw.js` liefert zuerst aus dem Netz und fällt auf den Cache zurück. Die Konstante `CACHE` bestimmt den Namen des Caches. Beim Aktivieren werden nur die eigenen alten Caches gelöscht (`PREFIX`), denn alle Apps der Spieletafel teilen sich auf derselben Adresse einen Cache-Speicher. Nach Änderungen an den App-Dateien ist das Netz-zuerst-Verhalten ausreichend, weil die Dateien bei jedem Laden aktualisiert werden. Ein neuer Cache-Name entfernt zusätzlich alte Dateien. Ihn erhöht man bei größeren Änderungen an `sw.js` selbst.
 
 ## Tests
 

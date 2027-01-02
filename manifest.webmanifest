@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Triominos-Zähler (inoffiziell)",
   "short_name": "Triominos",
-  "description": "Punkte zählen für Triominos. Für 2 bis 5 Spieler, auch offline.",
+  "description": "Punkte zählen für Triominos. Für 2 bis 6 Spieler, auch offline.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
